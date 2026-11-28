@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import com.example.ui.settings.AboutScreen
 import com.example.ui.settings.BackupRestoreScreen
 import com.example.ui.settings.ClipboardPrefsScreen
 import com.example.ui.settings.DictionaryScreen
+import com.example.ui.settings.GestureTypingScreen
 import com.example.ui.settings.KeyboardCustomizeScreen
 import com.example.ui.settings.KeyboardPrefsScreen
 import com.example.ui.settings.OnboardingView
@@ -42,17 +44,31 @@ import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.ShortcutsScreen
 import com.example.ui.settings.SoundHapticScreen
 import com.example.ui.settings.ThemeLibraryScreen
+import com.example.ui.settings.ToolsDashboardScreen
 import com.example.ui.settings.TypingAnalyticsScreen
 import com.example.ui.settings.TypingPrefsScreen
 import com.example.ui.settings.VaultPrefsScreen
+import com.example.ui.settings.VoiceTypingScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.util.ImeStatusHelper
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    // Updated on every new intent so "Themes"/"Settings" taps from the keyboard work while the app is already open
+    private var navigateTo by androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var navNonce by androidx.compose.runtime.mutableStateOf(0)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        navigateTo = intent.getStringExtra("NAVIGATE_TO")
+        navNonce++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        navigateTo = intent?.getStringExtra("NAVIGATE_TO")
 
         val app = application as? NXVApplication ?: NXVApplication.instance
 
@@ -82,7 +98,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val scope = rememberCoroutineScope()
-                    val settings by app.preferences.settingsFlow.collectAsState(initial = KeyboardSettings())
+                    val settingsState by app.preferences.settingsFlow.collectAsState(initial = null as KeyboardSettings?)
+                    val settingsLoaded = settingsState != null
+                    val settings = settingsState ?: KeyboardSettings()
                     val clipboardItems by app.repository.clipboardItems.collectAsState(initial = emptyList())
                     val savedCredentials by app.repository.savedCredentials.collectAsState(initial = emptyList())
                     val dictionaryWords by app.repository.allDictionaryWords.collectAsState(initial = emptyList())
@@ -91,8 +109,9 @@ class MainActivity : ComponentActivity() {
                     val wordStats by app.repository.wordUsageStats.collectAsState(initial = emptyList())
                     val textLogs by app.repository.recentLongTextLogs.collectAsState(initial = emptyList())
 
-                    val initialTarget = remember {
-                        when (intent?.getStringExtra("NAVIGATE_TO")) {
+                    val navTarget = navigateTo
+                    val initialTarget = remember(navTarget, navNonce) {
+                        when (navTarget) {
                             "THEME_LIBRARY" -> SettingsScreen.THEME_LIBRARY
                             "VAULT" -> SettingsScreen.VAULT
                             "CLIPBOARD" -> SettingsScreen.CLIPBOARD
@@ -101,7 +120,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    var currentScreen by remember(settings.onboardingCompleted, initialTarget) {
+                    var currentScreen by remember(settingsLoaded, settings.onboardingCompleted, initialTarget, navNonce) {
                         mutableStateOf(
                             when {
                                 !settings.onboardingCompleted -> SettingsScreen.ONBOARDING
@@ -112,6 +131,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AnimatedContent(
+                        modifier = androidx.compose.ui.Modifier.alpha(if (settingsLoaded) 1f else 0f), // hide onboarding flash until DataStore is read
                         targetState = currentScreen,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },
                         label = "screen_transition"
@@ -257,6 +277,12 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
+                            SettingsScreen.GESTURE_TYPING -> {
+                                GestureTypingScreen(
+                                    onBack = { currentScreen = SettingsScreen.HOME }
+                                )
+                            }
+
                             SettingsScreen.DICTIONARY -> {
                                 DictionaryScreen(
                                     words = dictionaryWords,
@@ -328,6 +354,30 @@ class MainActivity : ComponentActivity() {
                                     onResetOpenCount = {
                                         scope.launch { app.preferences.resetKeyboardOpenCount() }
                                     },
+                                    onBack = { currentScreen = SettingsScreen.HOME }
+                                )
+                            }
+
+                            SettingsScreen.TOOLS_DASHBOARD -> {
+                                val totalKeystrokes = letterStats.sumOf { it.count }
+                                val estimatedWpm = if (settings.keyboardOpenCount > 0) {
+                                    ((totalKeystrokes / 5) / (settings.keyboardOpenCount.coerceAtLeast(1))).toInt().coerceIn(15, 120)
+                                } else {
+                                    35
+                                }
+                                ToolsDashboardScreen(
+                                    clipboardCount = clipboardItems.size,
+                                    dictionaryCount = dictionaryWords.size,
+                                    shortcutsCount = shortcuts.size,
+                                    totalKeystrokes = totalKeystrokes,
+                                    wpmSpeed = estimatedWpm,
+                                    onNavigate = { currentScreen = it },
+                                    onBack = { currentScreen = SettingsScreen.HOME }
+                                )
+                            }
+
+                            SettingsScreen.VOICE_TYPING -> {
+                                VoiceTypingScreen(
                                     onBack = { currentScreen = SettingsScreen.HOME }
                                 )
                             }

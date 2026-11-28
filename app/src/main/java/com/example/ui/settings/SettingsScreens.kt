@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,13 +30,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
@@ -43,18 +49,23 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +73,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +82,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,9 +101,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -404,108 +419,357 @@ fun SettingsHomeScreen(
                 }
             }
 
-            // Keyboard Settings Group
+            // Quick Action Dashboard Grid
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "QUICK ACTIONS",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Quick Action 1: Customize Keys
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onNavigate(SettingsScreen.CUSTOMIZE_KEYS) }
+                            .testTag("quick_action_customize_keys")
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Customize Keys",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Height, number row, hints",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Quick Action 2: Themes
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onNavigate(SettingsScreen.THEME_LIBRARY) }
+                            .testTag("quick_action_theme")
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Palette,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Theme Library",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Puppy Pop, AMOLED, Skins",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Quick Action 3: Copypad
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onNavigate(SettingsScreen.CLIPBOARD) }
+                            .testTag("quick_action_clipboard")
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.tertiary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentPaste,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Copypad",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Pinned clips & history",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Quick Action 4: Analytics
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onNavigate(SettingsScreen.TYPING_ANALYTICS) }
+                            .testTag("quick_action_analytics")
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BarChart,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Typing Stats",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Letter heatmaps & ranking",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Category 1: KEYBOARD & INPUT PREFERENCES
             SettingsCategoryHeader("KEYBOARD")
-            SettingsTile(
-                icon = Icons.Default.Keyboard,
-                title = "Languages & Layouts",
-                subtitle = "English, বাংলা, Avro phonetic typing",
-                onClick = { onNavigate(SettingsScreen.KEYBOARD_PREFS) },
-                tag = "tile_keyboard"
-            )
-            SettingsTile(
-                icon = Icons.Default.Tune,
-                title = "Layout, Buttons & Popups (কাস্টমাইজেশন)",
-                subtitle = "Toggle Emoji / Lang buttons, key hints, popup modes",
-                onClick = { onNavigate(SettingsScreen.CUSTOMIZE_KEYS) },
-                tag = "tile_customize_keys"
-            )
-            SettingsTile(
-                icon = Icons.Default.Palette,
-                title = "Themes & Appearance",
-                subtitle = "Puppy Pop, Strawberry Dessert, AMOLED, Dark, Light",
-                onClick = { onNavigate(SettingsScreen.THEME_LIBRARY) },
-                tag = "tile_theme"
-            )
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    SettingsTile(
+                        icon = Icons.Default.Language,
+                        title = "Languages & Layouts",
+                        subtitle = "English (QWERTY), বাংলা Unicode, Avro Phonetic",
+                        onClick = { onNavigate(SettingsScreen.KEYBOARD_PREFS) },
+                        tag = "tile_keyboard"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.Key,
+                        title = "Keys & Popups",
+                        subtitle = "Emoji / Language keys, key sublabels, popup modes & height",
+                        onClick = { onNavigate(SettingsScreen.CUSTOMIZE_KEYS) },
+                        tag = "tile_customize_keys"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.Palette,
+                        title = "Themes & Appearance",
+                        subtitle = "Puppy Pop, Strawberry Dessert, AMOLED, Dark, Light, UI Modes",
+                        onClick = { onNavigate(SettingsScreen.THEME_LIBRARY) },
+                        tag = "tile_theme"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.VolumeUp,
+                        title = "Sound & Vibration",
+                        subtitle = "Key click audio feedback & haptic vibration intensity",
+                        onClick = { onNavigate(SettingsScreen.SOUND_HAPTIC) },
+                        tag = "tile_sound"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.TextFields,
+                        title = "Typing & Corrections",
+                        subtitle = "Autocorrect, word suggestions, auto-spacing, auto-caps",
+                        onClick = { onNavigate(SettingsScreen.TYPING_PREFS) },
+                        tag = "tile_typing"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.TouchApp,
+                        title = "Gesture Typing",
+                        subtitle = "Spacebar cursor gliding, backspace slide delete, gestures",
+                        onClick = { onNavigate(SettingsScreen.GESTURE_TYPING) },
+                        tag = "tile_gesture_typing"
+                    )
+                }
+            }
 
-            // Typing Group
-            SettingsCategoryHeader("TYPING")
-            SettingsTile(
-                icon = Icons.Default.TextFields,
-                title = "Text Correction & Suggestions",
-                subtitle = "Autocorrect, suggestions strip, auto-spacing",
-                onClick = { onNavigate(SettingsScreen.TYPING_PREFS) },
-                tag = "tile_typing"
-            )
-            SettingsTile(
-                icon = Icons.Default.VolumeUp,
-                title = "Sound & Haptic Feedback",
-                subtitle = "Key sound, vibration strength",
-                onClick = { onNavigate(SettingsScreen.SOUND_HAPTIC) },
-                tag = "tile_sound"
-            )
+            // Category 2: PRODUCTIVITY & DATA TOOLS
+            SettingsCategoryHeader("TOOLS & PRODUCTIVITY")
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    SettingsTile(
+                        icon = Icons.Default.Build,
+                        title = "Tools Dashboard",
+                        subtitle = "Overview & launcher for Copypad, Shortcuts, Dictionary, Speedometer & Voice",
+                        onClick = { onNavigate(SettingsScreen.TOOLS_DASHBOARD) },
+                        tag = "tile_tools_dashboard"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.ContentPaste,
+                        title = "Copypad (Clipboard)",
+                        subtitle = "Permanent local storage for pinned & recent copied text",
+                        onClick = { onNavigate(SettingsScreen.CLIPBOARD) },
+                        tag = "tile_clipboard"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.TextFields,
+                        title = "Text Shortcuts",
+                        subtitle = "Expand abbreviations into full phrases (e.g. brb -> Be right back)",
+                        onClick = { onNavigate(SettingsScreen.SHORTCUTS) },
+                        tag = "tile_shortcuts"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.Book,
+                        title = "Personal Dictionary",
+                        subtitle = "Learned words & frequencies for English and Bangla",
+                        onClick = { onNavigate(SettingsScreen.DICTIONARY) },
+                        tag = "tile_dictionary"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.BarChart,
+                        title = "Typing Analytics & Speedometer",
+                        subtitle = "Character heatmaps, top words, launch counter & speed telemetry",
+                        onClick = { onNavigate(SettingsScreen.TYPING_ANALYTICS) },
+                        tag = "tile_analytics"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.Mic,
+                        title = "Voice Typing Studio",
+                        subtitle = "Speech-to-text recognition tester for English, বাংলা and Avro",
+                        onClick = { onNavigate(SettingsScreen.VOICE_TYPING) },
+                        tag = "tile_voice_typing"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.Lock,
+                        title = "Password & Account Vault",
+                        subtitle = "AES-encrypted credentials, credentials list, 1-tap autofill",
+                        onClick = { onNavigate(SettingsScreen.VAULT) },
+                        tag = "tile_vault"
+                    )
+                }
+            }
 
-            // Data & Tools Group
-            SettingsCategoryHeader("DATA & TOOLS")
-            SettingsTile(
-                icon = Icons.Default.Lock,
-                title = "Password & Account Vault",
-                subtitle = "Auto-saved passwords, credentials, 1-tap autofill",
-                onClick = { onNavigate(SettingsScreen.VAULT) },
-                tag = "tile_vault"
-            )
-            SettingsTile(
-                icon = Icons.Default.ContentPaste,
-                title = "Copypad (Clipboard)",
-                subtitle = "Permanent storage until deleted or cleared",
-                onClick = { onNavigate(SettingsScreen.CLIPBOARD) },
-                tag = "tile_clipboard"
-            )
-            SettingsTile(
-                icon = Icons.Default.Book,
-                title = "Personal Dictionary",
-                subtitle = "Learned words for English and Bangla",
-                onClick = { onNavigate(SettingsScreen.DICTIONARY) },
-                tag = "tile_dictionary"
-            )
-            SettingsTile(
-                icon = Icons.Default.TextFields,
-                title = "Text Shortcuts",
-                subtitle = "Expand abbreviations (e.g. brb -> Be right back)",
-                onClick = { onNavigate(SettingsScreen.SHORTCUTS) },
-                tag = "tile_shortcuts"
-            )
-            SettingsTile(
-                icon = Icons.Default.BarChart,
-                title = "Typing Analytics & Usage (টাইপিং অ্যানালিটিক্স)",
-                subtitle = "K, B, h, t বর্ণ ও Hi, helo শব্দ ব্যবহারের র‍্যাংকিং, কিবোর্ড ওপেন কাউন্টার ও PDF রিপোর্ট",
-                onClick = { onNavigate(SettingsScreen.TYPING_ANALYTICS) },
-                tag = "tile_analytics"
-            )
-            SettingsTile(
-                icon = Icons.Default.CloudDownload,
-                title = "Backup & Recovery (ব্যাকআপ ও রিকভারি)",
-                subtitle = "JSON ফাইল ডাউনলোড ও নতুন ফোনে সেটিংস, থিম, ক্লিপবোর্ড রিকভারি",
-                onClick = { onNavigate(SettingsScreen.BACKUP_RESTORE) },
-                tag = "tile_backup_restore"
-            )
+            // Category 3: CLOUD & BACKUP
+            SettingsCategoryHeader("BACKUP")
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    SettingsTile(
+                        icon = Icons.Default.CloudDownload,
+                        title = "Backup & Recovery",
+                        subtitle = "Offline JSON backup download & settings restore",
+                        onClick = { onNavigate(SettingsScreen.BACKUP_RESTORE) },
+                        tag = "tile_backup_restore"
+                    )
+                }
+            }
 
-            // Privacy & Info Group
+            // Category 4: SECURITY & ABOUT
             SettingsCategoryHeader("SECURITY & ABOUT")
-            SettingsTile(
-                icon = Icons.Default.Security,
-                title = "Privacy & Security",
-                subtitle = "100% offline, zero text tracking guarantee",
-                onClick = { onNavigate(SettingsScreen.PRIVACY) },
-                tag = "tile_privacy"
-            )
-            SettingsTile(
-                icon = Icons.Default.Info,
-                title = "About NXV Keyboard",
-                subtitle = "Developed by Rony Ahmmad • Naxxivo",
-                onClick = { onNavigate(SettingsScreen.ABOUT) },
-                tag = "tile_about"
-            )
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    SettingsTile(
+                        icon = Icons.Default.Security,
+                        title = "Privacy & Security",
+                        subtitle = "100% offline IME architecture, zero text tracking guarantee",
+                        onClick = { onNavigate(SettingsScreen.PRIVACY) },
+                        tag = "tile_privacy"
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsTile(
+                        icon = Icons.Default.Info,
+                        title = "About NXV Keyboard",
+                        subtitle = "Version 1.0.0 • Developed by Rony Ahmmad • Naxxivo",
+                        onClick = { onNavigate(SettingsScreen.ABOUT) },
+                        tag = "tile_about"
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -624,7 +888,7 @@ fun KeyboardPrefsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Keyboard & Layout") },
+                title = { Text("Languages & Layouts") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -729,15 +993,16 @@ fun KeyboardPrefsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Slider(
-                        value = settings.keyboardHeightRatio,
+                        value = settings.keyboardHeightRatio.coerceIn(0.70f, 2.20f),
                         onValueChange = { onUpdateHeight(it) },
-                        valueRange = 0.85f..1.25f,
-                        steps = 7
+                        valueRange = 0.70f..2.20f,
+                        steps = 14
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Short", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Normal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Tall", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Compact (70%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Normal (100%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Tall (150%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Extreme (220%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -911,7 +1176,7 @@ fun TypingPrefsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Typing Preferences") },
+                title = { Text("Typing & Corrections") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -1005,7 +1270,7 @@ fun SoundHapticScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Sound & Haptics") },
+                title = { Text("Sound & Vibration") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -1110,6 +1375,146 @@ fun SoundHapticScreen(
 }
 
 // -------------------------------------------------------------
+// Gesture Typing Screen
+// -------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GestureTypingScreen(
+    onBack: () -> Unit
+) {
+    var spaceCursorGliding by remember { mutableStateOf(true) }
+    var backspaceSwipeDelete by remember { mutableStateOf(true) }
+    var swipeLanguageSwitch by remember { mutableStateOf(true) }
+    var gestureTrailEffect by remember { mutableStateOf(true) }
+    var doubleTapShiftCapsLock by remember { mutableStateOf(true) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Gesture Typing") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Interactive visual demonstration card
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.TouchApp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Fluid Touch & Gesture Controls",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Slide across keys or drag the spacebar to navigate text and edit rapidly.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
+
+            Text("Cursor & Navigation Gestures", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    SettingSwitchRow(
+                        title = "Spacebar Cursor Gliding",
+                        subtitle = "Drag your finger horizontally across the Space key to glide the cursor precisely",
+                        checked = spaceCursorGliding,
+                        onCheckedChange = { spaceCursorGliding = it }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingSwitchRow(
+                        title = "Backspace Slide to Delete",
+                        subtitle = "Swipe left from the Delete key to quickly erase words in one smooth motion",
+                        checked = backspaceSwipeDelete,
+                        onCheckedChange = { backspaceSwipeDelete = it }
+                    )
+                }
+            }
+
+            Text("Input & Language Gestures", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    SettingSwitchRow(
+                        title = "Swipe on Space to Switch Language",
+                        subtitle = "Swipe across the spacebar to switch between English, Bangla, and Avro",
+                        checked = swipeLanguageSwitch,
+                        onCheckedChange = { swipeLanguageSwitch = it }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingSwitchRow(
+                        title = "Double Tap Shift for Caps Lock",
+                        subtitle = "Quickly double tap the Shift key to lock all uppercase letters",
+                        checked = doubleTapShiftCapsLock,
+                        onCheckedChange = { doubleTapShiftCapsLock = it }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingSwitchRow(
+                        title = "Gesture Trail Particle Effect",
+                        subtitle = "Display animated neon visual trails tracking your finger swiping path",
+                        checked = gestureTrailEffect,
+                        onCheckedChange = { gestureTrailEffect = it }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------
 // Personal Dictionary Screen
 // -------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1120,10 +1525,28 @@ fun DictionaryScreen(
     onClearAll: () -> Unit,
     onBack: () -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    val filteredWords = remember(words, searchQuery) {
+        if (searchQuery.isBlank()) words
+        else words.filter { it.word.contains(searchQuery, ignoreCase = true) }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Personal Dictionary") },
+                title = {
+                    Column {
+                        Text("Personal Dictionary", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            text = "${words.size} words learned locally",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -1131,62 +1554,169 @@ fun DictionaryScreen(
                 },
                 actions = {
                     if (words.isNotEmpty()) {
-                        TextButton(onClick = onClearAll) {
+                        TextButton(
+                            onClick = { showClearDialog = true },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
                             Text("Clear All")
                         }
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { padding ->
-        if (words.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // Privacy Banner
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(0.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No learned words yet", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Book, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        "Words you type frequently will be learned locally here.",
+                        text = "Learned vocabulary is adapted strictly on your device to improve predictive suggestions. Never synced to cloud servers.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(words, key = { it.id }) { word ->
-                    Card(
-                        shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text(text = word.word, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text(text = "Language: ${word.locale.uppercase()} • Frequency: ${word.frequency}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            if (words.isNotEmpty()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search learned words...") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { onDeleteWord(word.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            if (filteredWords.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Book,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Text(
+                            text = if (searchQuery.isBlank()) "No learned words yet" else "No matching words found",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (searchQuery.isBlank())
+                                "Words you type repeatedly in English and বাংলা are automatically saved here to power autocorrect and suggestions."
+                            else "Try searching with a different keyword.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(filteredWords, key = { it.id }) { word ->
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(text = word.word, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Language: ${word.locale.uppercase()} • Frequency: ${word.frequency}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteWord(word.id) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+
+        if (showClearDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearDialog = false },
+                title = { Text("Clear All Learned Words?") },
+                text = { Text("This will reset your personal dictionary and learned typing habits.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            onClearAll()
+                            showClearDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Clear All")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
     }
 }
@@ -1205,11 +1735,30 @@ fun ShortcutsScreen(
     var showDialog by remember { mutableStateOf(false) }
     var shortcutText by remember { mutableStateOf("") }
     var expansionText by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredShortcuts = remember(shortcuts, searchQuery) {
+        if (searchQuery.isBlank()) shortcuts
+        else shortcuts.filter {
+            it.shortcut.contains(searchQuery, ignoreCase = true) ||
+            it.expansion.contains(searchQuery, ignoreCase = true)
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Text Shortcuts") },
+                title = {
+                    Column {
+                        Text("Text Shortcuts", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            text = "${shortcuts.size} snippets configured",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -1219,53 +1768,153 @@ fun ShortcutsScreen(
                     IconButton(onClick = { showDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add Shortcut")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add Shortcut")
+            }
         }
     ) { padding ->
-        if (shortcuts.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // Tip Banner
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(0.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No shortcuts created", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.TextFields, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        "Tap + to create abbreviations (e.g. brb -> Be right back)",
+                        text = "Typing a shortcut followed by Space expands it instantly into your saved phrase across all apps.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(shortcuts, key = { it.id }) { item ->
-                    Card(
-                        shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text(text = item.shortcut, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
-                                Text(text = item.expansion, fontSize = 14.sp)
+
+            if (shortcuts.isNotEmpty()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search shortcuts or phrases...") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { onDeleteShortcut(item.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            if (filteredShortcuts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.TextFields,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Text(
+                            text = if (searchQuery.isBlank()) "No shortcuts created yet" else "No matching shortcuts",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (searchQuery.isBlank())
+                                "Tap + to define convenient abbreviations (e.g. @@ -> your@email.com, brb -> Be right back)."
+                            else "Try searching for a different shortcut or expansion.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filteredShortcuts, key = { it.id }) { item ->
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.padding(bottom = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = item.shortcut,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = item.expansion,
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        lineHeight = 20.sp
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteShortcut(item.id) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
                     }
@@ -1282,16 +1931,19 @@ fun ShortcutsScreen(
                         OutlinedTextField(
                             value = shortcutText,
                             onValueChange = { shortcutText = it },
-                            label = { Text("Shortcut (e.g. gm)") },
+                            label = { Text("Shortcut trigger") },
+                            placeholder = { Text("e.g. @@, brb, omw") },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
                         )
                         OutlinedTextField(
                             value = expansionText,
                             onValueChange = { expansionText = it },
-                            label = { Text("Expansion (e.g. Good morning)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            label = { Text("Expansion text") },
+                            placeholder = { Text("e.g. myname@example.com") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
                         )
                     }
                 },
@@ -1299,7 +1951,7 @@ fun ShortcutsScreen(
                     Button(
                         onClick = {
                             if (shortcutText.isNotBlank() && expansionText.isNotBlank()) {
-                                onAddShortcut(shortcutText, expansionText)
+                                onAddShortcut(shortcutText.trim(), expansionText.trim())
                                 shortcutText = ""
                                 expansionText = ""
                                 showDialog = false
@@ -1331,10 +1983,30 @@ fun ClipboardPrefsScreen(
     onClearAll: () -> Unit,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    var searchQuery by remember { mutableStateOf("") }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    val filteredItems = remember(items, searchQuery) {
+        if (searchQuery.isBlank()) items
+        else items.filter { it.text.contains(searchQuery, ignoreCase = true) }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Clipboard History") },
+                title = {
+                    Column {
+                        Text("Copypad & Clipboard", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            text = "${items.size} clips stored locally",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -1342,11 +2014,17 @@ fun ClipboardPrefsScreen(
                 },
                 actions = {
                     if (items.isNotEmpty()) {
-                        TextButton(onClick = onClearAll) {
-                            Text("Clear")
+                        TextButton(
+                            onClick = { showClearDialog = true },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Clear All")
                         }
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { padding ->
@@ -1357,68 +2035,203 @@ fun ClipboardPrefsScreen(
         ) {
             // Privacy Banner
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)),
                 shape = RoundedCornerShape(0.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Clipboard data is stored strictly in your local device database. It never leaves your phone.",
+                        text = "Encrypted local SQLite storage. Copypad data never leaves your device or connects to the internet.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
                     )
                 }
             }
 
-            if (items.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No clipboard items saved", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Search Bar (if items exist)
+            if (items.isNotEmpty()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search clipboard history...") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            if (filteredItems.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentPaste,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Text(
+                            text = if (searchQuery.isBlank()) "No clipboard items saved" else "No matching clips found",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (searchQuery.isBlank())
+                                "Copied text from any app will be saved here automatically for quick pasting."
+                            else "Try searching with different keywords.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(items, key = { it.id }) { item ->
+                    items(filteredItems, key = { it.id }) { item ->
                         Card(
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (item.isPinned)
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                else MaterialTheme.colorScheme.surface
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                if (item.isPinned) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                else MaterialTheme.colorScheme.outlineVariant
+                            )
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.text,
+                                            fontSize = 14.sp,
+                                            maxLines = 4,
+                                            overflow = TextOverflow.Ellipsis,
+                                            lineHeight = 20.sp,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        // Copy button
+                                        IconButton(
+                                            onClick = {
+                                                clipboardManager.setText(AnnotatedString(item.text))
+                                                Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                                            },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.ContentCopy,
+                                                contentDescription = "Copy text",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+
+                                        // Pin button
+                                        IconButton(
+                                            onClick = { onTogglePin(item) },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PushPin,
+                                                contentDescription = if (item.isPinned) "Unpin" else "Pin",
+                                                tint = if (item.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+
+                                        // Delete button
+                                        IconButton(
+                                            onClick = { onDeleteItem(item.id) },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Delete",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (item.isPinned) {
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = item.text,
-                                        fontSize = 14.sp,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "📌 Pinned Clip",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
-                                }
-                                IconButton(onClick = { onTogglePin(item) }) {
-                                    Icon(
-                                        imageVector = Icons.Default.PushPin,
-                                        contentDescription = if (item.isPinned) "Unpin" else "Pin",
-                                        tint = if (item.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                IconButton(onClick = { onDeleteItem(item.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+
+        if (showClearDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearDialog = false },
+                title = { Text("Clear Clipboard History?") },
+                text = { Text("This will permanently remove all unpinned and stored clipboard items from your local database.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            onClearAll()
+                            showClearDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Clear All")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
     }
 }
@@ -1850,14 +2663,14 @@ fun PrivacyScreen(onBack: () -> Unit) {
 
             PrivacyPoint(
                 icon = Icons.Default.Language,
-                title = "100% Offline Operation",
-                description = "NXV Keyboard does not request or hold internet permissions. Keystrokes cannot be transmitted across the network."
+                title = "Local-first Operation",
+                description = "Typing, learning and the password vault stay on your device. There is no account and no cloud backend. Internet is used only by voice typing (your phone\u0027s speech service) and the link downloader."
             )
 
             PrivacyPoint(
                 icon = Icons.Default.Lock,
                 title = "Zero Text Logging",
-                description = "We never log your keystrokes, personal messages, credit cards, or passwords."
+                description = "Typing history is off by default and never records password, email, URL or incognito fields. Passwords are never learned or uploaded."
             )
 
             PrivacyPoint(

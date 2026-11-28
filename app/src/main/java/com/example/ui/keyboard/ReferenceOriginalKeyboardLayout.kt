@@ -46,9 +46,6 @@ fun ReferenceOriginalKeyboardLayout(
     enterLabel: String,
     currentLanguage: String = "english",
     popupMode: String = "popup",
-    onHoldProgressUpdate: ((Float) -> Unit)? = null,
-    onFiveSecondHoldComplete: (() -> Unit)? = null,
-    onHoldCancelled: (() -> Unit)? = null,
     onCharTyped: (String) -> Unit,
     onDelete: () -> Unit,
     onSpace: () -> Unit,
@@ -100,9 +97,6 @@ fun ReferenceOriginalKeyboardLayout(
                     modifier = Modifier.weight(1f),
                     height = keyHeight,
                     palette = palette,
-                    onHoldProgressUpdate = onHoldProgressUpdate,
-                    onFiveSecondHoldComplete = onFiveSecondHoldComplete,
-                    onHoldCancelled = onHoldCancelled,
                     onTap = { onCharTyped(char) },
                     onLongPress = { subNum?.let { onCharTyped(it) } }
                 )
@@ -134,9 +128,6 @@ fun ReferenceOriginalKeyboardLayout(
                     modifier = Modifier.weight(1f),
                     height = keyHeight,
                     palette = palette,
-                    onHoldProgressUpdate = onHoldProgressUpdate,
-                    onFiveSecondHoldComplete = onFiveSecondHoldComplete,
-                    onHoldCancelled = onHoldCancelled,
                     onTap = { onCharTyped(char) }
                 )
             }
@@ -186,9 +177,6 @@ fun ReferenceOriginalKeyboardLayout(
                     modifier = Modifier.weight(1f),
                     height = keyHeight,
                     palette = palette,
-                    onHoldProgressUpdate = onHoldProgressUpdate,
-                    onFiveSecondHoldComplete = onFiveSecondHoldComplete,
-                    onHoldCancelled = onHoldCancelled,
                     onTap = { onCharTyped(char) }
                 )
             }

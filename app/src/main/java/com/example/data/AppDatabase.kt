@@ -47,7 +47,12 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "nxv_keyboard_db"
-                ).fallbackToDestructiveMigration().build()
+                )
+                    // Only pre-release schemas (v1, v2) may be rebuilt. From v3 onward add
+                    // real Migration objects here instead of wiping user data.
+                    .fallbackToDestructiveMigrationFrom(1, 2)
+                    .fallbackToDestructiveMigrationOnDowngrade()
+                    .build()
                 INSTANCE = instance
                 instance
             }

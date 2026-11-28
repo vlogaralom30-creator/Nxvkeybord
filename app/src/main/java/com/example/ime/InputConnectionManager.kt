@@ -74,6 +74,26 @@ class InputConnectionManager {
         return hint.contains("email") || hint.contains("username") || hint.contains("login") || hint.contains("account")
     }
 
+    /** Fields that must always use the Latin layout (no Avro/Bangla conversion): password, email, URL. */
+    fun isLatinOnlyField(): Boolean {
+        val info = editorInfo ?: return false
+        if (isPasswordField()) return true
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        val clazz = info.inputType and InputType.TYPE_MASK_CLASS
+        if (clazz != InputType.TYPE_CLASS_TEXT) return false
+        return variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_URI
+    }
+
+    /** True when the editor asked us not to learn from / personalise on this field (incognito, no-suggestions, etc). */
+    fun isPersonalizedLearningBlocked(): Boolean {
+        val info = editorInfo ?: return false
+        val noPersonalized = (info.imeOptions and 0x1000000) != 0 // IME_FLAG_NO_PERSONALIZED_LEARNING (API 26)
+        val noSuggestions = (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+        return noPersonalized || noSuggestions || isLatinOnlyField() || isNumberOnlyField()
+    }
+
     fun isEmailField(): Boolean {
         val info = editorInfo ?: return false
         return (info.inputType and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
@@ -379,8 +399,11 @@ class InputConnectionManager {
         val info = editorInfo
         val imeAction = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
 
+        val noEnterAction = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+
         if (imeAction != EditorInfo.IME_ACTION_NONE &&
             imeAction != EditorInfo.IME_ACTION_UNSPECIFIED &&
+            !noEnterAction &&
             !isMultiline()
         ) {
             ic.performEditorAction(imeAction)
@@ -394,12 +417,10 @@ class InputConnectionManager {
         val text = ic.getTextBeforeCursor(40, 0)?.toString() ?: return ""
         if (text.isEmpty()) return ""
 
-        val lastIndex = text.indexOfLast { it.isWhitespace() || it in ".,;:!?()[]{}\"'/\\-+=|~" }
-        return if (lastIndex == -1) {
-            text
-        } else {
-            text.substring(lastIndex + 1)
-        }
+        // Apostrophes stay inside the word ("don't"); a leading quote mark is dropped.
+        val lastIndex = text.indexOfLast { it.isWhitespace() || it in ".,;:!?()[]{}\"/\\-+=|~" }
+        val word = if (lastIndex == -1) text else text.substring(lastIndex + 1)
+        return word.trimStart('\'', '\u2019')
     }
 
     fun replaceCurrentWord(replacement: String) {

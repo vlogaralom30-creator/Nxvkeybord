@@ -18,6 +18,7 @@ import com.example.theme.KeyboardPalette
 @Composable
 fun NumberAndSymbolLayout(
     isSymbolPage: Boolean,
+    showNumberRow: Boolean = false,
     keyHeight: Dp,
     palette: KeyboardPalette,
     enterLabel: String,
@@ -36,15 +37,50 @@ fun NumberAndSymbolLayout(
     onLongPressLanguage: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val row1 = if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_1 else EnglishEngine.SYMBOL_ROW_1
-    val row2 = if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_2 else EnglishEngine.SYMBOL_ROW_2
-    val row3 = if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_3 else EnglishEngine.SYMBOL_ROW_3
+    val row1 = if (showNumberRow) {
+        if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_1 else EnglishEngine.SYMBOL_ROW_2
+    } else {
+        if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_1 else EnglishEngine.SYMBOL_ROW_1
+    }
+
+    val row2 = if (showNumberRow) {
+        if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_2 else EnglishEngine.MORE_SYMBOLS_ROW_1
+    } else {
+        if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_2 else EnglishEngine.SYMBOL_ROW_2
+    }
+
+    val row3 = if (showNumberRow) {
+        if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_3 else EnglishEngine.SYMBOL_ROW_3
+    } else {
+        if (isSymbolPage) EnglishEngine.MORE_SYMBOLS_ROW_3 else EnglishEngine.SYMBOL_ROW_3
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp, horizontal = 2.dp)
     ) {
+        // Optional Number Row (Maintains exact 5-row height parity with QWERTY number row)
+        if (showNumberRow) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                EnglishEngine.NUMBER_ROW.forEachIndexed { index, num ->
+                    KeyboardKeyView(
+                        label = num,
+                        modifier = Modifier.weight(1f),
+                        height = keyHeight * 0.85f,
+                        palette = palette,
+                        showSubLabel = showKeySubLabels,
+                        popupMode = popupMode,
+                        columnIndex = index,
+                        totalColumns = 10,
+                        onTap = { onCharTyped(num) }
+                    )
+                }
+            }
+        }
         // Row 1
         Row(
             modifier = Modifier.fillMaxWidth(),

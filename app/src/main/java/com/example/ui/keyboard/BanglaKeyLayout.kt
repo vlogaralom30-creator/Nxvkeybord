@@ -24,9 +24,6 @@ fun BanglaKeyLayout(
     showLanguageKey: Boolean = true,
     showKeySubLabels: Boolean = true,
     popupMode: String = "popup",
-    onHoldProgressUpdate: ((Float) -> Unit)? = null,
-    onFiveSecondHoldComplete: (() -> Unit)? = null,
-    onHoldCancelled: (() -> Unit)? = null,
     onCharTyped: (String) -> Unit,
     onDelete: () -> Unit,
     onSpace: () -> Unit,
@@ -60,9 +57,6 @@ fun BanglaKeyLayout(
                     popupMode = popupMode,
                     columnIndex = index,
                     totalColumns = rows[0].size,
-                    onHoldProgressUpdate = onHoldProgressUpdate,
-                    onFiveSecondHoldComplete = onFiveSecondHoldComplete,
-                    onHoldCancelled = onHoldCancelled,
                     onTap = { onCharTyped(char) }
                 )
             }
@@ -83,9 +77,6 @@ fun BanglaKeyLayout(
                     popupMode = popupMode,
                     columnIndex = index,
                     totalColumns = rows[1].size,
-                    onHoldProgressUpdate = onHoldProgressUpdate,
-                    onFiveSecondHoldComplete = onFiveSecondHoldComplete,
-                    onHoldCancelled = onHoldCancelled,
                     onTap = { onCharTyped(char) }
                 )
             }
@@ -104,9 +95,6 @@ fun BanglaKeyLayout(
                     palette = palette,
                     showSubLabel = showKeySubLabels,
                     popupMode = popupMode,
-                    onHoldProgressUpdate = onHoldProgressUpdate,
-                    onFiveSecondHoldComplete = onFiveSecondHoldComplete,
-                    onHoldCancelled = onHoldCancelled,
                     onTap = { onCharTyped(char) }
                 )
             }
@@ -138,9 +126,6 @@ fun BanglaKeyLayout(
                     palette = palette,
                     showSubLabel = showKeySubLabels,
                     popupMode = popupMode,
-                    onHoldProgressUpdate = onHoldProgressUpdate,
-                    onFiveSecondHoldComplete = onFiveSecondHoldComplete,
-                    onHoldCancelled = onHoldCancelled,
                     onTap = { onCharTyped(char) }
                 )
             }

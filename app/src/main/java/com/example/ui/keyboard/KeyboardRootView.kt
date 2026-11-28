@@ -59,7 +59,6 @@ import android.net.Uri
 import com.example.downloader.tiktok.TikTokDownloadManager
 import com.example.downloader.tiktok.TikTokDownloadState
 import com.example.media.BackgroundMusicManager
-import com.example.media.KeyboardVideoOverlayManager
 import com.example.data.entity.ClipboardItem
 import com.example.data.entity.SavedCredential
 import com.example.data.preferences.KeyboardSettings
@@ -143,7 +142,6 @@ fun KeyboardRootView(
     var showLanguageSlider by remember { mutableStateOf(false) }
     var showThemeGridPicker by remember { mutableStateOf(false) }
     var isToolbarExpanded by remember { mutableStateOf(false) }
-    var holdProgress by remember { mutableFloatStateOf(0f) }
 
     // TikTok & Social Downloader State
     val tikTokManager = remember { TikTokDownloadManager.getInstance(context) }
@@ -157,21 +155,6 @@ fun KeyboardRootView(
     val isMediaPlaying by musicManager.isPlaying.collectAsState()
     val mediaCurrentPosMs by musicManager.currentPositionMs.collectAsState()
     val mediaDurationMs by musicManager.durationMs.collectAsState()
-
-    // Video Overlay Background Manager State
-    val videoOverlayManager = remember { KeyboardVideoOverlayManager.getInstance(context) }
-    val isVideoOverlayEnabled by videoOverlayManager.isOverlayEnabled.collectAsState()
-    val activeVideoUri by videoOverlayManager.activeVideoUri.collectAsState()
-    val isVideoOverlayPlaying by videoOverlayManager.isPlaying.collectAsState()
-    val videoOverlayOpacity by videoOverlayManager.videoOpacity.collectAsState()
-    val videoKeyTransparency by videoOverlayManager.keyTransparency.collectAsState()
-    val videoDimOverlay by videoOverlayManager.dimOverlay.collectAsState()
-    val isVideoOverlayMuted by videoOverlayManager.isMuted.collectAsState()
-    val activeVideoOverlayTitle by videoOverlayManager.activeVideoTitle.collectAsState()
-    var showVideoOverlayDialog by remember { mutableStateOf(false) }
-
-    // In-Keyboard Web / URL Video Viewer state
-    var activeWebVideoUrl by remember { mutableStateOf<String?>(null) }
 
     // In-Keyboard Media Player State
     var activeMediaPlayerPath by remember { mutableStateOf<String?>(null) }
@@ -193,9 +176,11 @@ fun KeyboardRootView(
     var voiceRmsLevel by remember { mutableFloatStateOf(0f) }
     var voiceErrorMessage by remember { mutableStateOf<String?>(null) }
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var voiceRetryCount by remember { mutableStateOf(0) }
 
     DisposableEffect(Unit) {
         onDispose {
+            isVoiceListening = false
             try {
                 speechRecognizer?.destroy()
             } catch (_: Exception) {}
@@ -204,12 +189,13 @@ fun KeyboardRootView(
     }
 
     fun stopVoiceListening() {
+        isVoiceListening = false
+        voiceRetryCount = 0
         try {
-            speechRecognizer?.stopListening()
+            speechRecognizer?.cancel()
             speechRecognizer?.destroy()
         } catch (_: Exception) {}
         speechRecognizer = null
-        isVoiceListening = false
         voiceLiveText = ""
         voiceStatusText = ""
         voiceRmsLevel = 0f
@@ -231,6 +217,7 @@ fun KeyboardRootView(
             }
             isVoiceListening = true
             voiceErrorMessage = "Microphone permission required."
+            voiceStatusText = "Microphone permission required."
             return
         }
 
@@ -260,6 +247,7 @@ fun KeyboardRootView(
                     }
 
                     override fun onBeginningOfSpeech() {
+                        voiceRetryCount = 0
                         voiceStatusText = if (isBangla) "শুনছি..." else "Listening..."
                     }
 
@@ -276,13 +264,32 @@ fun KeyboardRootView(
 
                     override fun onError(error: Int) {
                         voiceRmsLevel = 0f
+                        if (!isVoiceListening) return
+                        val benign = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                            error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                        val transient = benign ||
+                            error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                            error == SpeechRecognizer.ERROR_CLIENT
+                        if (transient && voiceRetryCount < 3) {
+                            // Auto-restart instead of closing the mic after silence / a hiccup
+                            voiceRetryCount += 1
+                            try { speechRecognizer?.cancel() } catch (_: Exception) {}
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                if (isVoiceListening) startVoiceListening()
+                            }, if (benign) 250L else 700L)
+                            return
+                        }
                         val msg = when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH -> if (isBangla) "কিছু শোনা যায়নি" else "No speech heard"
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> if (isBangla) "সময় শেষ" else "Speech timeout"
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permission required"
                             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network required"
+                            SpeechRecognizer.ERROR_AUDIO -> "Microphone busy or unavailable"
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech engine busy, tap mic again"
                             else -> "Voice error ($error)"
                         }
+                        try { speechRecognizer?.destroy() } catch (_: Exception) {}
+                        speechRecognizer = null
                         voiceErrorMessage = msg
                         voiceStatusText = msg
                     }
@@ -301,6 +308,13 @@ fun KeyboardRootView(
                                     onCharTyped("$text ")
                                 }
                             }
+                        }
+                        // Keep the mic open for continuous dictation until the user stops it
+                        voiceRetryCount = 0
+                        if (isVoiceListening) {
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                if (isVoiceListening) startVoiceListening()
+                            }, 300L)
                         }
                     }
 
@@ -325,6 +339,9 @@ fun KeyboardRootView(
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                 putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("bn-BD", "en-US"))
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
             }
 
             speechRecognizer?.startListening(intent)
@@ -339,7 +356,7 @@ fun KeyboardRootView(
         feedbackManager.performHapticFeedback(view, settings.keyVibrationEnabled, settings.vibrationStrength)
     }
 
-    val keyHeight = (44.dp * settings.keyboardHeightRatio).coerceIn(38.dp, 56.dp)
+    val keyHeight = (44.dp * settings.keyboardHeightRatio).coerceIn(24.dp, 120.dp)
     val oneHandedMode = OneHandedMode.fromString(settings.oneHandedMode)
 
     // Smooth layout transformation animation
@@ -349,31 +366,11 @@ fun KeyboardRootView(
         label = "one_handed_width_anim"
     )
 
-    val keyboardAlpha = if (isVideoOverlayEnabled) (1f - videoKeyTransparency).coerceIn(0.15f, 1f) else 1f
-
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                if (isVideoOverlayEnabled) palette.keyboardBackground.copy(alpha = keyboardAlpha)
-                else palette.keyboardBackground
-            )
+            .background(palette.keyboardBackground)
     ) {
-        // Video overlay hardware-accelerated background (plays video behind the keyboard keys)
-        if (isVideoOverlayEnabled && activeVideoUri != null) {
-            KeyboardVideoOverlayBackground(
-                videoUri = activeVideoUri!!,
-                isPlaying = isVideoOverlayPlaying,
-                isMuted = isVideoOverlayMuted,
-                videoOpacity = videoOverlayOpacity,
-                dimOverlay = videoDimOverlay,
-                onPositionChanged = { pos, dur ->
-                    videoOverlayManager.updatePosition(pos, dur)
-                },
-                modifier = Modifier.matchParentSize()
-            )
-        }
-
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -385,15 +382,6 @@ fun KeyboardRootView(
                     .height(0.5.dp)
                     .background(palette.dividerColor.copy(alpha = 0.5f))
             )
-
-            // Hold progress indicator when activating 5-second gesture
-            if (holdProgress > 0f) {
-                OneHandedHoldProgressBar(
-                    progress = holdProgress,
-                    isOneHandedActive = oneHandedMode != OneHandedMode.NORMAL,
-                    palette = palette
-                )
-            }
 
             // Main layout container (Curved Radial Arc layout when in one-handed mode, standard layout when normal)
             if (oneHandedMode != OneHandedMode.NORMAL &&
@@ -451,17 +439,6 @@ fun KeyboardRootView(
                     onSuggestionClicked = { sugg ->
                         playFeedback()
                         onSuggestionClicked(sugg)
-                    },
-                    onHoldProgressUpdate = { progress ->
-                        holdProgress = progress
-                    },
-                    onFiveSecondHoldComplete = {
-                        playFeedback()
-                        holdProgress = 0f
-                        onUpdateOneHanded("none")
-                    },
-                    onHoldCancelled = {
-                        holdProgress = 0f
                     },
                     onSwitchSide = {
                         playFeedback()
@@ -739,16 +716,6 @@ fun KeyboardRootView(
                                     onMediaClosePlayer = {
                                         playFeedback()
                                         musicManager.stop()
-                                    },
-                                    isVideoOverlayActive = isVideoOverlayEnabled,
-                                    isVideoPlaying = isVideoOverlayPlaying,
-                                    onToggleVideoPlayPause = {
-                                        playFeedback()
-                                        videoOverlayManager.togglePlayPause()
-                                    },
-                                    onOpenVideoOverlaySettings = {
-                                        playFeedback()
-                                        showVideoOverlayDialog = true
                                     }
                                 )
                             }
@@ -779,7 +746,6 @@ fun KeyboardRootView(
                             KeyboardMode.EMOJI,
                             KeyboardMode.STICKERS,
                             KeyboardMode.CLIPBOARD,
-                            KeyboardMode.WEB_VIDEO,
                             KeyboardMode.VAULT,
                             KeyboardMode.TEXT_EDIT,
                             KeyboardMode.NUMBER_PAD,
@@ -792,8 +758,6 @@ fun KeyboardRootView(
                                     enterLabel = enterLabel,
                                     clipboardItems = clipboardItems,
                                     savedCredentials = savedCredentials,
-                                    activeWebVideoUrl = activeWebVideoUrl,
-                                    videoOverlayManager = videoOverlayManager,
                                     musicManager = musicManager,
                                     tikTokManager = tikTokManager,
                                     onModeSwitch = onModeSwitch,
@@ -825,14 +789,14 @@ fun KeyboardRootView(
                                     onMoveCursorWordLeft = onMoveCursorWordLeft,
                                     onMoveCursorWordRight = onMoveCursorWordRight,
                                     playFeedback = { playFeedback() },
-                                    startVoiceListening = { startVoiceListening() },
-                                    onSetWebVideoUrl = { activeWebVideoUrl = it }
+                                    startVoiceListening = { startVoiceListening() }
                                 )
                             }
 
                             KeyboardMode.NUMBERS -> {
                                 NumberAndSymbolLayout(
                                     isSymbolPage = false,
+                                    showNumberRow = settings.showNumberRow,
                                     keyHeight = keyHeight,
                                     palette = palette,
                                     enterLabel = enterLabel,
@@ -879,6 +843,7 @@ fun KeyboardRootView(
                             KeyboardMode.SYMBOLS -> {
                                 NumberAndSymbolLayout(
                                     isSymbolPage = true,
+                                    showNumberRow = settings.showNumberRow,
                                     keyHeight = keyHeight,
                                     palette = palette,
                                     enterLabel = enterLabel,
@@ -933,22 +898,6 @@ fun KeyboardRootView(
                                         enterLabel = enterLabel,
                                         currentLanguage = settings.currentLanguage,
                                         popupMode = if (settings.keyPreviewEnabled) settings.keyPopupMode else "disabled",
-                                        onHoldProgressUpdate = { progress ->
-                                            holdProgress = progress
-                                        },
-                                        onFiveSecondHoldComplete = {
-                                            playFeedback()
-                                            holdProgress = 0f
-                                            val nextMode = if (settings.oneHandedMode == "none") {
-                                                settings.preferredHand.ifBlank { "right" }
-                                            } else {
-                                                "none"
-                                            }
-                                            onUpdateOneHanded(nextMode)
-                                        },
-                                        onHoldCancelled = {
-                                            holdProgress = 0f
-                                        },
                                         onCharTyped = { char ->
                                             playFeedback()
                                             onCharTyped(char)
@@ -993,22 +942,6 @@ fun KeyboardRootView(
                                         showLanguageKey = settings.showLanguageKey,
                                         showKeySubLabels = settings.showKeySubLabels,
                                         popupMode = if (settings.keyPreviewEnabled) settings.keyPopupMode else "disabled",
-                                        onHoldProgressUpdate = { progress ->
-                                            holdProgress = progress
-                                        },
-                                        onFiveSecondHoldComplete = {
-                                            playFeedback()
-                                            holdProgress = 0f
-                                            val nextMode = if (settings.oneHandedMode == "none") {
-                                                settings.preferredHand.ifBlank { "right" }
-                                            } else {
-                                                "none"
-                                            }
-                                            onUpdateOneHanded(nextMode)
-                                        },
-                                        onHoldCancelled = {
-                                            holdProgress = 0f
-                                        },
                                         onCharTyped = { char ->
                                             playFeedback()
                                             onCharTyped(char)
@@ -1058,22 +991,6 @@ fun KeyboardRootView(
                                         enterLabel = enterLabel,
                                         currentLanguage = settings.currentLanguage,
                                         popupMode = if (settings.keyPreviewEnabled) settings.keyPopupMode else "disabled",
-                                        onHoldProgressUpdate = { progress ->
-                                            holdProgress = progress
-                                        },
-                                        onFiveSecondHoldComplete = {
-                                            playFeedback()
-                                            holdProgress = 0f
-                                            val nextMode = if (settings.oneHandedMode == "none") {
-                                                settings.preferredHand.ifBlank { "right" }
-                                            } else {
-                                                "none"
-                                            }
-                                            onUpdateOneHanded(nextMode)
-                                        },
-                                        onHoldCancelled = {
-                                            holdProgress = 0f
-                                        },
                                         onCharTyped = { char ->
                                             playFeedback()
                                             val isLetter = char.length == 1 && char[0].isLetter()
@@ -1126,22 +1043,6 @@ fun KeyboardRootView(
                                         showLanguageKey = settings.showLanguageKey,
                                         showKeySubLabels = settings.showKeySubLabels,
                                         popupMode = if (settings.keyPreviewEnabled) settings.keyPopupMode else "disabled",
-                                        onHoldProgressUpdate = { progress ->
-                                            holdProgress = progress
-                                        },
-                                        onFiveSecondHoldComplete = {
-                                            playFeedback()
-                                            holdProgress = 0f
-                                            val nextMode = if (settings.oneHandedMode == "none") {
-                                                settings.preferredHand.ifBlank { "right" }
-                                            } else {
-                                                "none"
-                                            }
-                                            onUpdateOneHanded(nextMode)
-                                        },
-                                        onHoldCancelled = {
-                                            holdProgress = 0f
-                                        },
                                         onCharTyped = { char ->
                                             playFeedback()
                                             val isLetter = char.length == 1 && char[0].isLetter()
@@ -1261,26 +1162,6 @@ fun KeyboardRootView(
                 onDismiss = {
                     showThemeGridPicker = false
                 }
-            )
-        }
-
-        // Video Overlay Settings & Adjustment Dialog
-        if (showVideoOverlayDialog) {
-            VideoOverlayControlDialog(
-                overlayManager = videoOverlayManager,
-                palette = palette,
-                onPickGalleryVideo = {
-                    VideoPickerActivity.pickVideo(context) { uri, name ->
-                        if (uri != null) {
-                            videoOverlayManager.setVideoSource(uri, name)
-                        }
-                    }
-                },
-                onOpenDeviceMediaBrowser = {
-                    showVideoOverlayDialog = false
-                    onModeSwitch(KeyboardMode.MEDIA)
-                },
-                onDismiss = { showVideoOverlayDialog = false }
             )
         }
     }
@@ -1455,8 +1336,6 @@ private fun UtilityModesContent(
     enterLabel: String,
     clipboardItems: List<ClipboardItem>,
     savedCredentials: List<SavedCredential>,
-    activeWebVideoUrl: String?,
-    videoOverlayManager: KeyboardVideoOverlayManager,
     musicManager: BackgroundMusicManager,
     tikTokManager: TikTokDownloadManager,
     onModeSwitch: (KeyboardMode) -> Unit,
@@ -1488,8 +1367,7 @@ private fun UtilityModesContent(
     onMoveCursorWordLeft: (Boolean) -> Unit,
     onMoveCursorWordRight: (Boolean) -> Unit,
     playFeedback: () -> Unit,
-    startVoiceListening: () -> Unit,
-    onSetWebVideoUrl: (String) -> Unit
+    startVoiceListening: () -> Unit
 ) {
     val returnToTextMode: () -> Unit = {
         onModeSwitch(
@@ -1512,11 +1390,6 @@ private fun UtilityModesContent(
                 onPlayMedia = { filePath, isAudio, title ->
                     playFeedback()
                     musicManager.playMedia(filePath, isAudio, title)
-                },
-                onSetVideoOverlay = { filePath, title ->
-                    playFeedback()
-                    videoOverlayManager.setVideoSource(android.net.Uri.parse(filePath), title)
-                    returnToTextMode()
                 },
                 onPasteText = { text ->
                     playFeedback()
@@ -1605,27 +1478,6 @@ private fun UtilityModesContent(
                 onPlayInKeyboard = { filePath, isAudio, title ->
                     playFeedback()
                     musicManager.playMedia(filePath, isAudio, title)
-                },
-                onOpenUrlVideoViewer = { url ->
-                    playFeedback()
-                    onSetWebVideoUrl(url)
-                    onModeSwitch(KeyboardMode.WEB_VIDEO)
-                }
-            )
-        }
-
-        KeyboardMode.WEB_VIDEO -> {
-            UrlVideoWebViewer(
-                initialUrl = activeWebVideoUrl ?: "",
-                palette = palette,
-                onClose = {
-                    playFeedback()
-                    returnToTextMode()
-                },
-                onSetAsOverlayBackground = { uri, title ->
-                    playFeedback()
-                    videoOverlayManager.setVideoSource(uri, title)
-                    returnToTextMode()
                 }
             )
         }

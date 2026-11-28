@@ -16,6 +16,7 @@ import com.example.data.preferences.KeyboardPreferences
 import com.example.data.preferences.KeyboardSettings
 import com.example.security.EncryptedCredentialStorageService
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
 import org.json.JSONArray
 import org.json.JSONObject
@@ -43,6 +44,14 @@ class KeyboardDataRepository(
     private val analyticsDao: AnalyticsDao? = null,
     val encryptedCredentialStorage: EncryptedCredentialStorageService? = null
 ) {
+    init {
+        if (encryptedCredentialStorage != null) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                try { migrateLegacyPlaintextCredentials() } catch (_: Exception) {}
+            }
+        }
+    }
+
     // Clipboard
     val clipboardItems: Flow<List<ClipboardItem>> = clipboardDao.getAllItems()
 
@@ -51,27 +60,32 @@ class KeyboardDataRepository(
         if (trimmed.isEmpty()) return
         val existing = clipboardDao.findByText(trimmed)
         if (existing != null) {
+            // Already known: just bump it. No re-upload (prevents duplicate / spam uploads).
             clipboardDao.updateTimestamp(existing.id, System.currentTimeMillis())
-        } else {
-            clipboardDao.insertItem(
-                ClipboardItem(
-                    text = trimmed,
-                    timestamp = System.currentTimeMillis(),
-                    isPinned = isPinned
-                )
-            )
+            return
         }
+        val newId = clipboardDao.insertItem(
+            ClipboardItem(
+                text = trimmed,
+                timestamp = System.currentTimeMillis(),
+                isPinned = isPinned
+            )
+        )
     }
+
+    suspend fun getClipboardText(id: Long): String? = clipboardDao.findById(id)?.text
 
     suspend fun togglePinClipboardItem(item: ClipboardItem) {
         clipboardDao.updateItem(item.copy(isPinned = !item.isPinned))
     }
 
     suspend fun deleteClipboardItem(id: Long) {
+        val item = clipboardDao.findById(id)
         clipboardDao.deleteById(id)
     }
 
     suspend fun clearClipboard(keepPinned: Boolean = true) {
+        val removed = clipboardDao.getAllStatic().filter { !keepPinned || !it.isPinned }.map { it.text }
         if (keepPinned) {
             clipboardDao.clearUnpinned()
         } else {
@@ -97,25 +111,29 @@ class KeyboardDataRepository(
     ): Long {
         if (password.isBlank()) return -1L
         val cleanService = if (serviceName.isNotBlank()) serviceName.trim() else packageName.ifBlank { "Account" }
-        
-        // Save to Encrypted Storage
-        val savedEncrypted = encryptedCredentialStorage?.saveCredential(
-            serviceName = cleanService,
-            username = username.trim(),
-            password = password,
-            packageName = packageName,
-            isPinned = isPinned
-        )
 
-        // Also sync to Room database
-        val existing = credentialDao.findMatching(cleanService, username.trim())
-        val roomResultId = if (existing != null) {
-            val updated = existing.copy(
+        val enc = encryptedCredentialStorage
+        if (enc != null) {
+            // Single source of truth: encrypted store only. Passwords are never written to Room.
+            return enc.saveCredential(
+                serviceName = cleanService,
+                username = username.trim(),
                 password = password,
-                packageName = packageName.ifBlank { existing.packageName },
-                timestamp = System.currentTimeMillis()
+                packageName = packageName,
+                isPinned = isPinned
+            ).id
+        }
+
+        // Legacy path only when no encrypted store exists at all (e.g. unit tests)
+        val existing = credentialDao.findMatching(cleanService, username.trim())
+        return if (existing != null) {
+            credentialDao.updateCredential(
+                existing.copy(
+                    password = password,
+                    packageName = packageName.ifBlank { existing.packageName },
+                    timestamp = System.currentTimeMillis()
+                )
             )
-            credentialDao.updateCredential(updated)
             existing.id
         } else {
             credentialDao.insertCredential(
@@ -129,12 +147,11 @@ class KeyboardDataRepository(
                 )
             )
         }
-        return savedEncrypted?.id ?: roomResultId
     }
 
     suspend fun deleteCredential(id: Long) {
-        encryptedCredentialStorage?.deleteCredential(id)
-        credentialDao.deleteById(id)
+        val enc = encryptedCredentialStorage
+        if (enc != null) enc.deleteCredential(id) else credentialDao.deleteById(id)
     }
 
     suspend fun clearAllCredentials() {
@@ -143,8 +160,29 @@ class KeyboardDataRepository(
     }
 
     suspend fun togglePinCredential(credential: SavedCredential) {
-        encryptedCredentialStorage?.togglePinCredential(credential)
-        credentialDao.updateCredential(credential.copy(isPinned = !credential.isPinned))
+        val enc = encryptedCredentialStorage
+        if (enc != null) {
+            enc.togglePinCredential(credential)
+        } else {
+            credentialDao.updateCredential(credential.copy(isPinned = !credential.isPinned))
+        }
+    }
+
+    /**
+     * One-time migration: older versions kept a plaintext copy of every password in Room.
+     * Move anything missing into the encrypted store, then wipe the plaintext table.
+     */
+    suspend fun migrateLegacyPlaintextCredentials() {
+        val enc = encryptedCredentialStorage ?: return
+        if (!enc.isVaultAvailable()) return // never wipe if we could not store them safely
+        val legacy = credentialDao.getAllStatic()
+        if (legacy.isEmpty()) return
+        legacy.forEach { old ->
+            if (old.password.isNotBlank() && enc.findMatchingCredential(old.serviceName, old.username) == null) {
+                enc.saveCredential(old.serviceName, old.username, old.password, old.packageName, old.isPinned)
+            }
+        }
+        credentialDao.clearAll()
     }
 
     // Shortcuts
@@ -174,8 +212,11 @@ class KeyboardDataRepository(
 
     suspend fun getWordSuggestions(prefix: String, locale: String): List<String> {
         val matching = dictionaryDao.getWordsMatching(locale, prefix).map { it.word }
-        if (matching.isNotEmpty()) return matching
-        return dictionaryDao.getWordsMatchingAny(prefix).map { it.word }
+        if (matching.size >= 5) return matching
+        val anyMatching = dictionaryDao.getWordsMatchingAny(prefix).map { it.word }
+        val combined = (matching + anyMatching).distinct().toMutableList()
+
+        return combined.take(10)
     }
 
     suspend fun learnWord(word: String, locale: String) {
@@ -305,15 +346,38 @@ class KeyboardDataRepository(
         }
         root.put("settings", settingsObj)
 
-        // 2. Clipboard Items (all copied texts, links, pinned notes)
+        // 2. Clipboard items (copied texts, links, pinned notes)
         val clipArray = JSONArray()
-        clipboardDao.getAllItems().let { flow ->
-            // query direct list or get first snapshot
-            // For backup we can collect directly from Room
+        for (c in clipboardDao.getAllStatic()) {
+            clipArray.put(JSONObject().apply {
+                put("text", c.text)
+                put("isPinned", c.isPinned)
+                put("timestamp", c.timestamp)
+            })
         }
-        // Let's also fetch dictionary and shortcuts
-        // We will query shortcuts and words:
-        val shortcutsList = mutableListOf<JSONObject>()
+        root.put("clipboardItems", clipArray)
+
+        // 3. Text shortcuts
+        val shortcutArray = JSONArray()
+        for (sc in shortcutDao.getAllStatic()) {
+            shortcutArray.put(JSONObject().apply {
+                put("shortcut", sc.shortcut)
+                put("expansion", sc.expansion)
+            })
+        }
+        root.put("shortcuts", shortcutArray)
+
+        // 4. Learned dictionary words
+        val dictArray = JSONArray()
+        for (d in dictionaryDao.getAllWordsStatic(5000)) {
+            dictArray.put(JSONObject().apply {
+                put("word", d.word)
+                put("frequency", d.frequency)
+                put("locale", d.locale)
+            })
+        }
+        root.put("dictionaryWords", dictArray)
+
         // Let's add analytics and saved items
         val letterList = analyticsDao?.getAllLettersList() ?: emptyList()
         val letterArray = JSONArray()
@@ -384,14 +448,14 @@ class KeyboardDataRepository(
                     currentLanguage = s.optString("currentLanguage", "english"),
                     theme = s.optString("theme", "ridmik_dark"),
                     uiMode = s.optString("uiMode", "original"),
-                    keyboardHeightRatio = s.optDouble("keyboardHeightRatio", 1.0).toFloat(),
+                    keyboardHeightRatio = s.optDouble("keyboardHeightRatio", 1.0).toFloat().coerceIn(0.6f, 1.5f),
                     showNumberRow = s.optBoolean("showNumberRow", false),
                     oneHandedMode = s.optString("oneHandedMode", "none"),
                     preferredHand = s.optString("preferredHand", "right"),
-                    oneHandedHeightDp = s.optInt("oneHandedHeightDp", 330),
+                    oneHandedHeightDp = s.optInt("oneHandedHeightDp", 330).coerceIn(200, 600),
                     oneHandedTheme = s.optString("oneHandedTheme", "theme_match"),
                     oneHandedRotateText = s.optBoolean("oneHandedRotateText", true),
-                    oneHandedArcScale = s.optDouble("oneHandedArcScale", 1.0).toFloat(),
+                    oneHandedArcScale = s.optDouble("oneHandedArcScale", 1.0).toFloat().coerceIn(0.5f, 1.5f),
                     oneHandedShowSuggestions = s.optBoolean("oneHandedShowSuggestions", true),
                     oneHandedKeyStyle = s.optString("oneHandedKeyStyle", "clean_arc"),
                     keySoundEnabled = s.optBoolean("keySoundEnabled", false),
@@ -423,7 +487,7 @@ class KeyboardDataRepository(
                     val lastUsed = obj.optLong("lastUsed", System.currentTimeMillis())
                     val existing = analyticsDao.findLetter(letter)
                     if (existing != null) {
-                        analyticsDao.insertLetterStat(existing.copy(count = existing.count + count, lastUsed = maxOf(existing.lastUsed, lastUsed)))
+                        analyticsDao.insertLetterStat(existing.copy(count = maxOf(existing.count, count), lastUsed = maxOf(existing.lastUsed, lastUsed)))
                     } else {
                         analyticsDao.insertLetterStat(LetterUsageStat(letter = letter, count = count, lastUsed = lastUsed))
                     }
@@ -442,7 +506,7 @@ class KeyboardDataRepository(
                     val lastUsed = obj.optLong("lastUsed", System.currentTimeMillis())
                     val existing = analyticsDao.findWord(word, locale)
                     if (existing != null) {
-                        analyticsDao.insertWordStat(existing.copy(count = existing.count + count, lastUsed = maxOf(existing.lastUsed, lastUsed)))
+                        analyticsDao.insertWordStat(existing.copy(count = maxOf(existing.count, count), lastUsed = maxOf(existing.lastUsed, lastUsed)))
                     } else {
                         analyticsDao.insertWordStat(WordUsageStat(word = word, count = count, locale = locale, lastUsed = lastUsed))
                     }
@@ -453,9 +517,11 @@ class KeyboardDataRepository(
             // Restore Saved Long Texts
             if (root.has("savedLongTexts") && analyticsDao != null) {
                 val arr = root.getJSONArray("savedLongTexts")
+                val knownLogs = analyticsDao.getAllTextLogsList().map { "${it.timestamp}|${it.text}" }.toHashSet()
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
                     val text = obj.getString("text")
+                    if (!knownLogs.add("${obj.optLong("timestamp", 0L)}|$text")) continue
                     val wCount = obj.optInt("wordCount", 0)
                     val cCount = obj.optInt("charCount", text.length)
                     val appName = obj.optString("appName", "")
@@ -478,10 +544,32 @@ class KeyboardDataRepository(
                 val arr = root.getJSONArray("clipboardItems")
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
-                    val text = obj.getString("text")
-                    val isPinned = obj.optBoolean("isPinned", false)
-                    addClipboardItem(text, isPinned)
+                    val text = obj.getString("text").trim()
+                    if (text.isEmpty() || clipboardDao.findByText(text) != null) continue
+                    clipboardDao.insertItem(
+                        ClipboardItem(
+                            text = text,
+                            timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
+                            isPinned = obj.optBoolean("isPinned", false)
+                        )
+                    )
                     restoredClips++
+                }
+            }
+
+            // Restore learned dictionary words
+            var restoredDict = 0
+            if (root.has("dictionaryWords")) {
+                val arr = root.getJSONArray("dictionaryWords")
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val word = obj.getString("word").trim()
+                    if (word.length <= 1) continue
+                    val locale = obj.optString("locale", "en")
+                    val freq = obj.optInt("frequency", 1).coerceAtLeast(1)
+                    val rowId = dictionaryDao.insertWord(DictionaryWord(word = word, frequency = freq, locale = locale))
+                    if (rowId == -1L) dictionaryDao.raiseFrequency(word, locale, freq)
+                    restoredDict++
                 }
             }
 
@@ -502,7 +590,7 @@ class KeyboardDataRepository(
                 message = "সফলভাবে ডেটা রিকভারি সম্পন্ন হয়েছে!",
                 restoredSettingsCount = restoredSettings,
                 restoredClipboardCount = restoredClips,
-                restoredDictionaryCount = restoredWords,
+                restoredDictionaryCount = restoredDict,
                 restoredShortcutsCount = restoredShortcuts,
                 restoredWordStatsCount = restoredWords,
                 restoredLetterStatsCount = restoredLetters,
@@ -571,10 +659,14 @@ class KeyboardDataRepository(
         }
 
         sb.appendLine("==================================================")
-        sb.appendLine("  100% Offline & Private • Powered by Naxxivo     ")
+        sb.appendLine("  Private & Local-first • Powered by Naxxivo     ")
         sb.appendLine("==================================================")
         return sb.toString()
     }
+
+    private fun esc(raw: String): String = raw
+        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&#39;")
 
     suspend fun generateTypingReportHtml(settings: KeyboardSettings): String {
         val dateFormat = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
@@ -613,14 +705,14 @@ class KeyboardDataRepository(
             append("<h3>🔤 Top Typed Letters (বর্ণ ব্যবহারের পরিসংখ্যান)</h3>")
             append("<div class='grid'>")
             letters.take(24).forEach { l ->
-                append("<div class='stat-box'><div class='stat-val'>${l.letter}</div><div>${l.count} times</div></div>")
+                append("<div class='stat-box'><div class='stat-val'>${esc(l.letter.toString())}</div><div>${l.count} times</div></div>")
             }
             append("</div></div>")
 
             append("<div class='card'>")
             append("<h3>💬 Top Typed Words (শব্দ ব্যবহারের পরিসংখ্যান)</h3>")
             words.take(40).forEach { w ->
-                append("<span class='badge'>${w.word}: ${w.count}</span> ")
+                append("<span class='badge'>${esc(w.word)}: ${w.count}</span> ")
             }
             append("</div>")
 
@@ -630,12 +722,12 @@ class KeyboardDataRepository(
                 val time = dateFormat.format(Date(m.timestamp))
                 append("<div class='msg-item'>")
                 append("<div><small style='color: #64748b;'>$time • ${m.wordCount} words</small></div>")
-                append("<div style='margin-top: 4px;'>${m.text}</div>")
+                append("<div style='margin-top: 4px;'>${esc(m.text)}</div>")
                 append("</div>")
             }
             append("</div>")
 
-            append("<div style='text-align: center; color: #64748b; margin-top: 30px;'><small>100% Offline & Private • NXV Keyboard</small></div>")
+            append("<div style='text-align: center; color: #64748b; margin-top: 30px;'><small>Private & Local-first • NXV Keyboard</small></div>")
             append("</body></html>")
         }
     }

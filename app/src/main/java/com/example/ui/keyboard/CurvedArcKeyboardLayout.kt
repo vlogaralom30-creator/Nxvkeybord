@@ -97,9 +97,6 @@ fun CurvedArcKeyboardLayout(
     onSwitchMode: (KeyboardMode) -> Unit,
     onLanguageCycle: () -> Unit,
     onSuggestionClicked: (SuggestionItem) -> Unit,
-    onHoldProgressUpdate: (Float) -> Unit,
-    onFiveSecondHoldComplete: () -> Unit,
-    onHoldCancelled: () -> Unit,
     onSwitchSide: () -> Unit,
     onExpandNormal: () -> Unit,
     onUpdateOneHandedHeightDp: ((Int) -> Unit)? = null,
@@ -381,53 +378,25 @@ fun CurvedArcKeyboardLayout(
                             activePressedKey = Pair(hitRow, hitCol)
                         }
 
-                        val total5sMs = 5000L
-                        var is5sCompleted = false
-
-                        val timerJob = coroutineScope.launch {
-                            if (hitKey?.isAlphabetic == true) {
-                                val updateInterval = 50L
-                                var elapsed = 0L
-                                while (isActive && elapsed < total5sMs) {
-                                    delay(updateInterval)
-                                    elapsed += updateInterval
-                                    if (elapsed >= 300L) {
-                                        val progress = ((elapsed - 300L).toFloat() / (total5sMs - 300L)).coerceIn(0f, 1f)
-                                        onHoldProgressUpdate(progress)
-                                    }
-                                    if (elapsed >= total5sMs) {
-                                        is5sCompleted = true
-                                        onFiveSecondHoldComplete()
-                                        onHoldCancelled()
-                                        break
-                                    }
-                                }
-                            }
-                        }
-
                         // Wait for UP gesture event
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
-                                timerJob.cancel()
-                                onHoldCancelled()
                                 activePressedKey = null
 
-                                if (!is5sCompleted) {
-                                    if (hitSugg != null) {
-                                        onSuggestionClicked(hitSugg)
-                                    } else if (hitKey != null) {
-                                        when (hitKey.id) {
-                                            "⌫", "←" -> onDelete()
-                                            "⇧", "↑", "⇪" -> onShiftToggle()
-                                            "↵", enterLabel -> onEnter()
-                                            "space" -> onSpace()
-                                            "?123" -> onSwitchMode(KeyboardMode.NUMBERS)
-                                            "😃" -> onSwitchMode(KeyboardMode.EMOJI)
-                                            "🌐" -> onLanguageCycle()
-                                            else -> onCharTyped(hitKey.id)
-                                        }
+                                if (hitSugg != null) {
+                                    onSuggestionClicked(hitSugg)
+                                } else if (hitKey != null) {
+                                    when (hitKey.id) {
+                                        "⌫", "←" -> onDelete()
+                                        "⇧", "↑", "⇪" -> onShiftToggle()
+                                        "↵", enterLabel -> onEnter()
+                                        "space" -> onSpace()
+                                        "?123" -> onSwitchMode(KeyboardMode.NUMBERS)
+                                        "😃" -> onSwitchMode(KeyboardMode.EMOJI)
+                                        "🌐" -> onLanguageCycle()
+                                        else -> onCharTyped(hitKey.id)
                                     }
                                 }
                                 break

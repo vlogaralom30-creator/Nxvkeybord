@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,9 +90,6 @@ fun KeyboardKeyView(
     isAlphabeticKey: Boolean = label.length == 1 && (label[0].isLetter() || label[0].code > 128),
     columnIndex: Int = -1,
     totalColumns: Int = 10,
-    onHoldProgressUpdate: ((Float) -> Unit)? = null,
-    onFiveSecondHoldComplete: (() -> Unit)? = null,
-    onHoldCancelled: (() -> Unit)? = null,
     onHorizontalDrag: ((Float) -> Unit)? = null,
     onTap: () -> Unit,
     onLongPress: (() -> Unit)? = null
@@ -187,6 +185,11 @@ fun KeyboardKeyView(
     }
     val effectiveBorderWidth = if (isRgbNeon) 1.8.dp else palette.keyBorderWidth
 
+    // Always call the latest lambdas: pointerInput blocks are not restarted when labels / actions change (BUG-16)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnHorizontalDrag by rememberUpdatedState(onHorizontalDrag)
+
     val gestureModifier = if (isSpaceBar && (onHorizontalDrag != null || onLongPress != null)) {
         Modifier.pointerInput(onHorizontalDrag, onLongPress) {
             awaitEachGesture {
@@ -201,7 +204,7 @@ fun KeyboardKeyView(
                     delay(longPressTimeout)
                     if (!isDragging) {
                         isLongPressed = true
-                        onLongPress?.invoke()
+                        currentOnLongPress?.invoke()
                     }
                 }
 
@@ -212,7 +215,7 @@ fun KeyboardKeyView(
                     if (!change.pressed) {
                         longPressJob.cancel()
                         if (!isDragging && !isLongPressed) {
-                            onTap()
+                            currentOnTap()
                         }
                         break
                     }
@@ -225,57 +228,8 @@ fun KeyboardKeyView(
                         val dx = change.positionChange().x
                         if (dx != 0f) {
                             change.consume()
-                            onHorizontalDrag?.invoke(dx)
+                            currentOnHorizontalDrag?.invoke(dx)
                         }
-                    }
-                }
-                isPressed = false
-            }
-        }
-    } else if (onFiveSecondHoldComplete != null && isAlphabeticKey) {
-        Modifier.pointerInput(label, isAlphabeticKey) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                isPressed = true
-                var is5sCompleted = false
-                val startTime = System.currentTimeMillis()
-                val total5sMs = 5000L
-
-                val timerJob = coroutineScope.launch {
-                    val updateInterval = 50L
-                    var elapsed = 0L
-                    while (isActive && elapsed < total5sMs) {
-                        delay(updateInterval)
-                        elapsed += updateInterval
-                        if (elapsed >= 300L) {
-                            val progress = ((elapsed - 300L).toFloat() / (total5sMs - 300L)).coerceIn(0f, 1f)
-                            onHoldProgressUpdate?.invoke(progress)
-                        }
-                        if (elapsed >= total5sMs) {
-                            is5sCompleted = true
-                            onFiveSecondHoldComplete.invoke()
-                            onHoldCancelled?.invoke()
-                            break
-                        }
-                    }
-                }
-
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) {
-                        timerJob.cancel()
-                        onHoldCancelled?.invoke()
-                        val pressDuration = System.currentTimeMillis() - startTime
-
-                        if (!is5sCompleted) {
-                            if (pressDuration < 450L) {
-                                onTap()
-                            } else {
-                                onLongPress?.invoke() ?: onTap()
-                            }
-                        }
-                        break
                     }
                 }
                 isPressed = false
@@ -287,13 +241,13 @@ fun KeyboardKeyView(
                 onPress = {
                     isPressed = true
                     if (isRepeatable) {
-                        onTap()
+                        currentOnTap()
                         val repeatJob = coroutineScope.launch {
                             delay(380L)
                             var currentDelay = 65L
                             var holdDuration = 0L
                             while (isActive) {
-                                onTap()
+                                currentOnTap()
                                 delay(currentDelay)
                                 holdDuration += currentDelay
                                 if (holdDuration > 1400L) {
@@ -319,12 +273,12 @@ fun KeyboardKeyView(
                 },
                 onTap = {
                     if (!isRepeatable) {
-                        onTap()
+                        currentOnTap()
                     }
                 },
                 onLongPress = {
                     if (!isRepeatable) {
-                        onLongPress?.invoke() ?: onTap()
+                        currentOnLongPress?.invoke() ?: currentOnTap()
                     }
                 }
             )

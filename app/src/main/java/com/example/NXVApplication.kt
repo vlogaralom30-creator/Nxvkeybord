@@ -41,4 +41,3 @@ class NXVApplication : Application() {
             private set
     }
 }
-

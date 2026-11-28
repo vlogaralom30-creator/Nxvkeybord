@@ -15,7 +15,8 @@ data class SuggestionItem(
     val isPrimary: Boolean = false,
     val isShortcut: Boolean = false,
     val isAutocorrect: Boolean = false,
-    val isPrediction: Boolean = false
+    val isPrediction: Boolean = false,
+    val isAutofill: Boolean = false
 )
 
 class SuggestionEngine(
@@ -109,7 +110,8 @@ class SuggestionEngine(
                 }
 
                 // 2. User learned words from local Room database (high priority as user values learned words)
-                val learned = repository.getWordSuggestions(trimmed, "bn")
+                val bnPrefix = avroEngine.convertWord(trimmed) // learned words are stored in Bangla, not Roman
+                val learned = repository.getWordSuggestions(bnPrefix, "bn")
                 learned.take(2).forEach { word ->
                     if (results.none { it.replacementText == word }) {
                         results.add(SuggestionItem(displayText = word, replacementText = word))

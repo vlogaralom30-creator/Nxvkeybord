@@ -75,7 +75,7 @@ fun KeyboardCustomizeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Keyboard Layout & Keys") },
+                title = { Text("Keys & Popups") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -300,10 +300,10 @@ fun KeyboardCustomizeScreen(
                     }
 
                     Slider(
-                        value = settings.keyboardHeightRatio,
+                        value = settings.keyboardHeightRatio.coerceIn(0.70f, 2.20f),
                         onValueChange = { onUpdateHeightRatio(it) },
-                        valueRange = 0.8f..1.3f,
-                        steps = 5,
+                        valueRange = 0.70f..2.20f,
+                        steps = 14,
                         modifier = Modifier.testTag("slider_keyboard_height")
                     )
 
@@ -311,9 +311,10 @@ fun KeyboardCustomizeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Compact (80%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Compact (70%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Standard (100%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Tall (130%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Tall (150%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Extreme (220%)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

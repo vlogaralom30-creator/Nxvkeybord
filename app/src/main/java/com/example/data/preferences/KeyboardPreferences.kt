@@ -42,7 +42,8 @@ data class KeyboardSettings(
     val showKeySubLabels: Boolean = true,
     val keyPopupMode: String = "popup",
     val onboardingCompleted: Boolean = false,
-    val keyboardOpenCount: Long = 0L
+    val keyboardOpenCount: Long = 0L,
+    val typingLogEnabled: Boolean = false
 )
 
 class KeyboardPreferences(private val context: Context) {
@@ -75,6 +76,7 @@ class KeyboardPreferences(private val context: Context) {
         val KEY_SHOW_KEY_SUBLABELS = booleanPreferencesKey("show_key_sublabels")
         val KEY_KEY_POPUP_MODE = stringPreferencesKey("key_popup_mode")
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val KEY_TYPING_LOG_ENABLED = booleanPreferencesKey("typing_log_enabled")
         val KEY_KEYBOARD_OPEN_COUNT = androidx.datastore.preferences.core.longPreferencesKey("keyboard_open_count")
     }
 
@@ -107,12 +109,17 @@ class KeyboardPreferences(private val context: Context) {
             showKeySubLabels = prefs[KEY_SHOW_KEY_SUBLABELS] ?: true,
             keyPopupMode = prefs[KEY_KEY_POPUP_MODE] ?: "popup",
             onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
-            keyboardOpenCount = prefs[KEY_KEYBOARD_OPEN_COUNT] ?: 0L
+            keyboardOpenCount = prefs[KEY_KEYBOARD_OPEN_COUNT] ?: 0L,
+            typingLogEnabled = prefs[KEY_TYPING_LOG_ENABLED] ?: false
         )
     }
 
     suspend fun updateActiveLanguages(languages: Set<String>) {
         context.dataStore.edit { it[KEY_ACTIVE_LANGUAGES] = languages }
+    }
+
+    suspend fun updateTypingLogEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_TYPING_LOG_ENABLED] = enabled }
     }
 
     suspend fun updateCurrentLanguage(language: String) {

@@ -105,7 +105,6 @@ fun ClipboardKeyboardLayout(
     onCloseClipboard: () -> Unit,
     onTriggerDownload: ((url: String) -> Unit)? = null,
     onPlayInKeyboard: ((filePath: String, isAudio: Boolean, title: String) -> Unit)? = null,
-    onOpenUrlVideoViewer: ((url: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -730,34 +729,7 @@ fun ClipboardKeyboardLayout(
                                     }
                                 }
 
-                                // 3. Play / Web Preview action
-                                if (onOpenUrlVideoViewer != null) {
-                                    Button(
-                                        onClick = {
-                                            onOpenUrlVideoViewer(metadata.sourceUrl.ifBlank { item.text })
-                                            inspectingItem = null
-                                        },
-                                        modifier = Modifier.height(30.dp),
-                                        shape = RoundedCornerShape(6.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = palette.accentColor),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.PlayArrow,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text("Play Video", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-
-                                // 4. Download action
+                                // 3. Download action
                                 if (onTriggerDownload != null) {
                                     Button(
                                         onClick = {
@@ -1165,41 +1137,6 @@ fun ClipboardKeyboardLayout(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    val isPlayableUrl = isSocialLink || item.text.trim().startsWith("http://", ignoreCase = true) ||
-                                            item.text.trim().startsWith("https://", ignoreCase = true) ||
-                                            item.text.contains("youtu") || item.text.contains("tiktok.com") ||
-                                            item.text.contains(".mp4") || item.text.contains("facebook.com")
-
-                                    if (onOpenUrlVideoViewer != null && isPlayableUrl) {
-                                        val targetUrl = socialPair?.first ?: item.text.trim()
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(palette.accentColor)
-                                                .clickable { onOpenUrlVideoViewer(targetUrl) }
-                                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.PlayArrow,
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(11.dp)
-                                                )
-                                                Text(
-                                                    text = "Play",
-                                                    color = Color.White,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                    }
-
                                     // If social link, add "Info Card" and "Download" buttons directly
                                     if (isSocialLink) {
                                         Box(

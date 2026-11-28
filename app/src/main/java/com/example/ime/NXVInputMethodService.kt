@@ -53,6 +53,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 class NXVInputMethodService : InputMethodService(),
@@ -100,6 +102,14 @@ class NXVInputMethodService : InputMethodService(),
     private var lastObservedUsername: String = ""
     private var currentPasswordBuffer = StringBuilder()
     private var isCurrentFieldPassword: Boolean = false
+    private var isLatinOnlyField: Boolean = false
+    private var learningAllowed: Boolean = true
+    private var appliedLanguage: String? = null
+    private var pendingLanguageWrites = 0
+    private var lastLoggedText = ""
+    private var lastSyncedClipText: String? = null
+    private var hideJob: Job? = null
+    private var suggestionJob: Job? = null
 
     // Avro composing buffer
     private val avroRawBuffer = StringBuilder()
@@ -113,7 +123,7 @@ class NXVInputMethodService : InputMethodService(),
 
     private var clipboardManager: ClipboardManager? = null
     private val clipChangedListener = ClipboardManager.OnPrimaryClipChangedListener {
-        syncSystemClipboard()
+        syncSystemClipboard(force = true)
     }
 
     override fun onCreate() {
@@ -137,7 +147,11 @@ class NXVInputMethodService : InputMethodService(),
         serviceScope.launch {
             app.preferences.settingsFlow.collectLatest { settings ->
                 currentSettingsState.value = settings
-                updateModeForLanguage(settings.currentLanguage)
+                // Only touch the keyboard mode when the language really changed.
+                // Other emissions (open counter, theme, vibration...) must not reset panels/field modes.
+                if (pendingLanguageWrites == 0 && settings.currentLanguage != appliedLanguage) {
+                    updateModeForLanguage(settings.currentLanguage)
+                }
             }
         }
 
@@ -178,9 +192,16 @@ class NXVInputMethodService : InputMethodService(),
         return true
     }
 
+    private fun cancelPendingHide() {
+        hideJob?.cancel()
+        hideJob = null
+        isHiding = false
+        isKeyboardVisibleState.value = true
+    }
+
     override fun onWindowShown() {
         super.onWindowShown()
-        isKeyboardVisibleState.value = true
+        cancelPendingHide()
         syncSystemClipboard()
         if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -208,11 +229,11 @@ class NXVInputMethodService : InputMethodService(),
             return
         }
         isHiding = true
-        serviceScope.launch {
+        hideJob = serviceScope.launch {
             isKeyboardVisibleState.value = false
             delay(300L) // Let slide-down exit animation complete
-            super.hideWindow()
             isHiding = false
+            super.hideWindow()
         }
     }
 
@@ -267,6 +288,7 @@ class NXVInputMethodService : InputMethodService(),
                     onEnter = { handleEnter() },
                     onShiftToggle = { handleShiftToggle() },
                     onModeSwitch = { mode ->
+                        commitAvroBuffer()
                         if (mode == KeyboardMode.CLIPBOARD) {
                             syncSystemClipboard()
                         }
@@ -296,6 +318,7 @@ class NXVInputMethodService : InputMethodService(),
                     },
                     onSyncClipboard = { syncSystemClipboard() },
                     onStickerSelected = { sticker ->
+                        commitAvroBuffer()
                         stickerManager.sendSticker(sticker, currentInputConnection, currentEditorInfo)
                     },
                     onSaveCredential = { service, user, pass ->
@@ -321,20 +344,20 @@ class NXVInputMethodService : InputMethodService(),
                             app.repository.togglePinCredential(cred)
                         }
                     },
-                    onMoveCursorUp = { isSelecting -> inputConnectionManager.moveCursorUp(isSelecting) },
-                    onMoveCursorDown = { isSelecting -> inputConnectionManager.moveCursorDown(isSelecting) },
-                    onMoveCursorLeft = { isSelecting -> inputConnectionManager.moveCursorLeft(isSelecting) },
-                    onMoveCursorRight = { isSelecting -> inputConnectionManager.moveCursorRight(isSelecting) },
-                    onMoveToStartOfLine = { isSelecting -> inputConnectionManager.moveToStartOfLine(isSelecting) },
-                    onMoveToEndOfLine = { isSelecting -> inputConnectionManager.moveToEndOfLine(isSelecting) },
-                    onSelectAll = { inputConnectionManager.selectAll() },
-                    onCopyText = { inputConnectionManager.copyText() },
-                    onPasteText = { inputConnectionManager.pasteText() },
-                    onCutText = { inputConnectionManager.cutText() },
-                    onUndoText = { inputConnectionManager.undo() },
-                    onRedoText = { inputConnectionManager.redo() },
-                    onMoveCursorWordLeft = { isSelecting -> inputConnectionManager.moveCursorWordLeft(isSelecting) },
-                    onMoveCursorWordRight = { isSelecting -> inputConnectionManager.moveCursorWordRight(isSelecting) },
+                    onMoveCursorUp = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveCursorUp(isSelecting) },
+                    onMoveCursorDown = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveCursorDown(isSelecting) },
+                    onMoveCursorLeft = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveCursorLeft(isSelecting) },
+                    onMoveCursorRight = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveCursorRight(isSelecting) },
+                    onMoveToStartOfLine = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveToStartOfLine(isSelecting) },
+                    onMoveToEndOfLine = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveToEndOfLine(isSelecting) },
+                    onSelectAll = { commitAvroBuffer(); inputConnectionManager.selectAll() },
+                    onCopyText = { commitAvroBuffer(); inputConnectionManager.copyText() },
+                    onPasteText = { commitAvroBuffer(); inputConnectionManager.pasteText() },
+                    onCutText = { commitAvroBuffer(); inputConnectionManager.cutText() },
+                    onUndoText = { commitAvroBuffer(); inputConnectionManager.undo() },
+                    onRedoText = { commitAvroBuffer(); inputConnectionManager.redo() },
+                    onMoveCursorWordLeft = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveCursorWordLeft(isSelecting) },
+                    onMoveCursorWordRight = { isSelecting -> commitAvroBuffer(); inputConnectionManager.moveCursorWordRight(isSelecting) },
                     onOpenSettings = {
                         val intent = Intent(this@NXVInputMethodService, MainActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -409,6 +432,7 @@ class NXVInputMethodService : InputMethodService(),
                         }
                     },
                     onVoiceLiveInput = { text, isFinal ->
+                        commitAvroBuffer()
                         if (text.isEmpty() && isFinal) {
                             inputConnectionManager.finishComposing()
                         } else if (isFinal) {
@@ -460,13 +484,19 @@ class NXVInputMethodService : InputMethodService(),
         if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         }
+        cancelPendingHide()
         inputConnectionManager.update(currentInputConnection, info)
         avroRawBuffer.clear()
+        lastCommittedWord = null
+        accumulatedCursorDrag = 0f
+        isLatinOnlyField = inputConnectionManager.isLatinOnlyField()
+        learningAllowed = !inputConnectionManager.isPersonalizedLearningBlocked()
 
         // Extract package & app name
         val pkg = info?.packageName ?: ""
         if (pkg.isNotBlank() && pkg != currentPackageName) {
             currentPackageName = pkg
+            lastObservedUsername = ""
             currentAppName = try {
                 val pm = packageManager
                 val appInfo = pm.getApplicationInfo(pkg, 0)
@@ -477,8 +507,8 @@ class NXVInputMethodService : InputMethodService(),
         }
 
         isCurrentFieldPassword = inputConnectionManager.isPasswordField()
+        currentPasswordBuffer.clear()
         if (isCurrentFieldPassword) {
-            currentPasswordBuffer.clear()
             shiftState = ShiftState.LOWERCASE
         } else {
             val capsFlags = (info?.inputType ?: 0) and InputType.TYPE_MASK_FLAGS
@@ -499,12 +529,7 @@ class NXVInputMethodService : InputMethodService(),
         enterActionLabel = inputConnectionManager.getEnterActionLabel()
 
         // Adapt layout to input field
-        if (inputConnectionManager.isNumberOnlyField()) {
-            currentMode = KeyboardMode.NUMBERS
-        } else {
-            val settings = currentSettingsState.value
-            updateModeForLanguage(settings.currentLanguage)
-        }
+        updateModeForLanguage(currentSettingsState.value.currentLanguage)
 
         // Safe clipboard capture
         syncSystemClipboard()
@@ -515,14 +540,9 @@ class NXVInputMethodService : InputMethodService(),
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        if (!isCurrentFieldPassword) {
+        if (canLogTypedText()) {
             val fullText = inputConnectionManager.getTextBeforeCursor(500).trim()
-            if (fullText.length >= 8) {
-                serviceScope.launch {
-                    val app = application as? NXVApplication ?: NXVApplication.instance
-                    app.repository.recordLongText(fullText, currentAppName)
-                }
-            }
+            logTypedText(fullText)
         }
         commitAvroBuffer()
         checkAndOfferPasswordSave()
@@ -542,16 +562,38 @@ class NXVInputMethodService : InputMethodService(),
         serviceScope.cancel()
     }
 
+    private fun canLogTypedText(): Boolean =
+        learningAllowed && !isCurrentFieldPassword && currentSettingsState.value.typingLogEnabled
+
+    private fun logTypedText(text: String) {
+        if (text.length < 8 || text == lastLoggedText) return
+        lastLoggedText = text
+        val appName = currentAppName
+        serviceScope.launch {
+            val app = application as? NXVApplication ?: NXVApplication.instance
+            app.repository.recordLongText(text, appName)
+        }
+    }
+
+    /**
+     * Field-aware mode: number/phone fields get NUMBERS, password/email/URL fields are forced to the
+     * Latin layout (no Avro/Bangla conversion), everything else follows the chosen language.
+     */
     private fun updateModeForLanguage(lang: String) {
-        currentMode = when (lang.lowercase()) {
-            "bangla" -> {
-                if (shiftState == ShiftState.SHIFT_ONCE) {
-                    shiftState = ShiftState.LOWERCASE
+        appliedLanguage = lang
+        currentMode = when {
+            inputConnectionManager.isNumberOnlyField() -> KeyboardMode.NUMBERS
+            isLatinOnlyField -> KeyboardMode.ENGLISH
+            else -> when (lang.lowercase()) {
+                "bangla" -> {
+                    if (shiftState == ShiftState.SHIFT_ONCE) {
+                        shiftState = ShiftState.LOWERCASE
+                    }
+                    KeyboardMode.BANGLA
                 }
-                KeyboardMode.BANGLA
+                "avro" -> KeyboardMode.AVRO
+                else -> KeyboardMode.ENGLISH
             }
-            "avro" -> KeyboardMode.AVRO
-            else -> KeyboardMode.ENGLISH
         }
     }
 
@@ -576,21 +618,34 @@ class NXVInputMethodService : InputMethodService(),
         if (isCurrentFieldPassword) {
             currentPasswordBuffer.append(effectiveChar)
         } else {
-            // Track potential email/username input
-            val word = inputConnectionManager.getCurrentWordBeforeCursor() + effectiveChar
-            if (word.contains("@") || word.length >= 3) {
-                lastObservedUsername = word
+            // Track username only from fields that really are email/username fields (BUG-05)
+            if (inputConnectionManager.isEmailOrAccountField()) {
+                val fieldText = (inputConnectionManager.getTextBeforeCursor(100) + effectiveChar).trim()
+                if (fieldText.contains("@") || fieldText.length >= 3) {
+                    lastObservedUsername = fieldText
+                }
             }
-            // Track letter typing analytics
-            serviceScope.launch {
-                val app = application as? NXVApplication ?: NXVApplication.instance
-                app.repository.recordLetterTyped(effectiveChar)
+            // Track letter typing analytics (never in blocked/private fields)
+            if (learningAllowed) {
+                serviceScope.launch {
+                    val app = application as? NXVApplication ?: NXVApplication.instance
+                    app.repository.recordLetterTyped(effectiveChar)
+                }
             }
         }
 
         if (currentMode == KeyboardMode.AVRO) {
-            val isPunctuationOrSymbol = effectiveChar in listOf("।", "॥", ",", ";", ":", "!", "?", "\"", "'", "\n", "\t")
-            if (isPunctuationOrSymbol) {
+            val isNonAscii = effectiveChar.any { it.code >= 128 } // emoji, Bangla punctuation, etc.
+            val isPunctuationOrSymbol = isNonAscii ||
+                effectiveChar in listOf(",", ";", ":", "!", "?", "\"", "'", "\n", "\t")
+            if (effectiveChar == "." || effectiveChar == "|") {
+                // '|' is always danda; '.' becomes danda only right after a Bangla word (not digits / decimals / URLs)
+                val raw = avroRawBuffer.toString()
+                val isDanda = effectiveChar == "|" || (raw.any { it.isLetter() } && raw.none { it.isDigit() })
+                commitAvroBuffer()
+                inputConnectionManager.commitText(if (isDanda) "।" else ".")
+                refreshSuggestions()
+            } else if (isPunctuationOrSymbol) {
                 commitAvroBuffer()
                 inputConnectionManager.commitText(effectiveChar)
                 refreshSuggestions()
@@ -635,15 +690,18 @@ class NXVInputMethodService : InputMethodService(),
     }
 
     private fun handleSpace() {
+        accumulatedCursorDrag = 0f
         if (currentMode == KeyboardMode.AVRO && avroRawBuffer.isNotEmpty()) {
             val raw = avroRawBuffer.toString()
             val converted = avroEngine.convertWord(raw)
             inputConnectionManager.finishComposing(converted)
-            learnWord(converted, "bn")
-            suggestionEngine.nextWordPredictor.recordBigram(lastCommittedWord, converted)
-            lastCommittedWord = converted
             avroRawBuffer.clear()
-        } else {
+            if (learningAllowed) {
+                learnWord(converted, "bn")
+                suggestionEngine.nextWordPredictor.recordBigram(lastCommittedWord, converted)
+                lastCommittedWord = converted
+            }
+        } else if (learningAllowed) {
             val currentWord = inputConnectionManager.getCurrentWordBeforeCursor()
             if (currentWord.isNotEmpty()) {
                 val locale = if (currentMode == KeyboardMode.ENGLISH) "en" else "bn"
@@ -658,23 +716,19 @@ class NXVInputMethodService : InputMethodService(),
     }
 
     private fun handleEnter() {
-        if (!isCurrentFieldPassword) {
-            val sentence = inputConnectionManager.getTextBeforeCursor(400).trim()
-            if (sentence.length >= 8) {
-                serviceScope.launch {
-                    val app = application as? NXVApplication ?: NXVApplication.instance
-                    app.repository.recordLongText(sentence, currentAppName)
-                }
-            }
-        }
         if (currentMode == KeyboardMode.AVRO && avroRawBuffer.isNotEmpty()) {
             val raw = avroRawBuffer.toString()
             val converted = avroEngine.convertWord(raw)
             inputConnectionManager.finishComposing(converted)
-            learnWord(converted, "bn")
-            suggestionEngine.nextWordPredictor.recordBigram(lastCommittedWord, converted)
-            lastCommittedWord = converted
             avroRawBuffer.clear()
+            if (learningAllowed) {
+                learnWord(converted, "bn")
+                suggestionEngine.nextWordPredictor.recordBigram(lastCommittedWord, converted)
+                lastCommittedWord = converted
+            }
+        }
+        if (canLogTypedText()) {
+            logTypedText(inputConnectionManager.getTextBeforeCursor(400).trim())
         }
         checkAndOfferPasswordSave()
         inputConnectionManager.handleEnter()
@@ -749,28 +803,37 @@ class NXVInputMethodService : InputMethodService(),
 
     private fun handleSuggestionClicked(item: SuggestionItem) {
         val replacement = item.replacementText
+
+        if (item.isAutofill || isCurrentFieldPassword) {
+            // Vault autofill: commit exactly the secret - no trailing space, no learning, no bigrams, no save prompt.
+            commitAvroBuffer()
+            inputConnectionManager.commitText(replacement)
+            currentPasswordBuffer.clear()
+            refreshSuggestions()
+            return
+        }
+
         inputConnectionManager.replaceCurrentWord(replacement)
         if (currentSettingsState.value.autoSpacing) {
             inputConnectionManager.commitText(" ")
         }
         avroRawBuffer.clear()
 
-        val locale = if (currentMode == KeyboardMode.ENGLISH) "en" else "bn"
-        learnWord(replacement, locale)
-        suggestionEngine.nextWordPredictor.recordBigram(lastCommittedWord, replacement)
-        lastCommittedWord = replacement
+        if (learningAllowed) {
+            val locale = if (currentMode == KeyboardMode.ENGLISH) "en" else "bn"
+            learnWord(replacement, locale)
+            suggestionEngine.nextWordPredictor.recordBigram(lastCommittedWord, replacement)
+            lastCommittedWord = replacement
+        }
         refreshSuggestions()
     }
 
     private fun handlePaste(text: String, returnToKeyboard: Boolean = true) {
+        commitAvroBuffer()
         TikTokDownloadManager.getInstance(this).onClipboardUpdated(text)
         inputConnectionManager.commitText(text)
         if (returnToKeyboard) {
-            currentMode = when (currentSettingsState.value.currentLanguage) {
-                "bangla" -> KeyboardMode.BANGLA
-                "avro" -> KeyboardMode.AVRO
-                else -> KeyboardMode.ENGLISH
-            }
+            updateModeForLanguage(currentSettingsState.value.currentLanguage)
         }
     }
 
@@ -789,7 +852,7 @@ class NXVInputMethodService : InputMethodService(),
         val orderedAll = listOf("english", "bangla", "avro")
         val active = orderedAll.filter { settings.activeLanguages.contains(it) }.ifEmpty { orderedAll }
 
-        val currentIndex = active.indexOf(settings.currentLanguage.lowercase())
+        val currentIndex = active.indexOf((appliedLanguage ?: settings.currentLanguage).lowercase())
         val nextIndex = if (currentIndex == -1 || currentIndex >= active.size - 1) 0 else currentIndex + 1
         val nextLang = active[nextIndex]
         selectLanguage(nextLang)
@@ -797,78 +860,84 @@ class NXVInputMethodService : InputMethodService(),
 
     private fun selectLanguage(lang: String) {
         commitAvroBuffer()
+        updateModeForLanguage(lang) // synchronous, so a fast second tap cycles from the right language
+        pendingLanguageWrites++
         serviceScope.launch {
-            val app = application as? NXVApplication ?: NXVApplication.instance
-            app.preferences.updateCurrentLanguage(lang)
-            updateModeForLanguage(lang)
+            try {
+                val app = application as? NXVApplication ?: NXVApplication.instance
+                app.preferences.updateCurrentLanguage(lang)
+            } finally {
+                pendingLanguageWrites--
+            }
             refreshSuggestions()
         }
     }
 
     private fun refreshSuggestions() {
-        serviceScope.launch {
-            val settings = currentSettingsState.value
-            val isPass = inputConnectionManager.isPasswordField()
+        suggestionJob?.cancel()
 
+        // Read everything that touches the InputConnection / UI state on the main thread first.
+        val settings = currentSettingsState.value
+        val isPass = inputConnectionManager.isPasswordField()
+        val pkg = currentPackageName
+        val appName = currentAppName
+        val mode = currentMode
+        val query = if (mode == KeyboardMode.AVRO && avroRawBuffer.isNotEmpty()) {
+            avroRawBuffer.toString()
+        } else {
+            inputConnectionManager.getCurrentWordBeforeCursor()
+        }
+        val contextText = if (isPass || !settings.suggestionsEnabled) "" else inputConnectionManager.getTextBeforeCursor(120)
+        val lang = when (mode) {
+            KeyboardMode.AVRO -> "avro"
+            KeyboardMode.BANGLA -> "bangla"
+            else -> "english"
+        }
+
+        suggestionJob = serviceScope.launch {
             if (isPass) {
-                // In password fields, standard text prediction is disabled for security,
-                // but we check Encrypted Storage for matching saved credentials to offer 1-tap autofill!
+                // Password fields: no text prediction, only explicit 1-tap vault autofill.
                 val app = application as? NXVApplication ?: NXVApplication.instance
                 val matchingCreds = app.repository.getCredentialsForPackageOrQuery(
-                    packageName = currentPackageName,
-                    query = currentAppName
+                    packageName = pkg,
+                    query = appName
                 )
-
-                if (matchingCreds.isNotEmpty()) {
-                    val autofillChips = matchingCreds.take(2).map { cred ->
-                        val label = if (cred.username.isNotBlank()) {
-                            "🔑 Fill: ${cred.username}"
-                        } else {
-                            "🔑 Fill ${cred.serviceName}"
-                        }
-                        SuggestionItem(
-                            displayText = label,
-                            replacementText = cred.password,
-                            isPrimary = true
-                        )
+                suggestionsState.value = matchingCreds.take(2).map { cred ->
+                    val label = if (cred.username.isNotBlank()) {
+                        "🔑 Fill: ${cred.username}"
+                    } else {
+                        "🔑 Fill ${cred.serviceName}"
                     }
-                    suggestionsState.value = autofillChips
-                } else {
-                    suggestionsState.value = emptyList()
+                    SuggestionItem(
+                        displayText = label,
+                        replacementText = cred.password,
+                        isPrimary = true,
+                        isAutofill = true
+                    )
                 }
                 return@launch
             }
 
-            if (!settings.suggestionsEnabled) {
+            if (!settings.suggestionsEnabled || !learningAllowed && inputConnectionManager.isNumberOnlyField()) {
                 suggestionsState.value = emptyList()
                 return@launch
             }
 
-            val query = if (currentMode == KeyboardMode.AVRO && avroRawBuffer.isNotEmpty()) {
-                avroRawBuffer.toString()
-            } else {
-                inputConnectionManager.getCurrentWordBeforeCursor()
+            val list = withContext(Dispatchers.Default) {
+                suggestionEngine.getSuggestions(
+                    currentWord = query,
+                    mode = lang,
+                    contextTextBeforeCursor = contextText,
+                    isPasswordField = false,
+                    autoCorrectEnabled = settings.autoCorrection
+                )
             }
-
-            val lang = when (currentMode) {
-                KeyboardMode.AVRO -> "avro"
-                KeyboardMode.BANGLA -> "bangla"
-                else -> "english"
-            }
-
-            val contextText = inputConnectionManager.getTextBeforeCursor(120)
-            val list = suggestionEngine.getSuggestions(
-                currentWord = query,
-                mode = lang,
-                contextTextBeforeCursor = contextText,
-                isPasswordField = false,
-                autoCorrectEnabled = settings.autoCorrection
-            )
             suggestionsState.value = list
         }
     }
 
     private fun learnWord(word: String, locale: String) {
+        if (!learningAllowed || isCurrentFieldPassword) return
         serviceScope.launch {
             val app = application as? NXVApplication ?: NXVApplication.instance
             app.repository.learnWord(word, locale)
@@ -876,20 +945,37 @@ class NXVInputMethodService : InputMethodService(),
         }
     }
 
-    internal fun syncSystemClipboard() {
+    /**
+     * Mirrors the system clipboard into history.
+     * - Only runs when the clip actually changed (so deleted/cleared items do not come back).
+     * - Skips sensitive clips, URI/non-text clips and anything copied while in a password field.
+     * - [force] is true only for a real "primary clip changed" callback.
+     */
+    internal fun syncSystemClipboard(force: Boolean = false) {
         try {
             val cm = clipboardManager ?: getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
             if (!cm.hasPrimaryClip()) return
             val clipData = cm.primaryClip ?: return
+
+            val isSensitive = clipData.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+            val texts = ArrayList<String>()
             for (i in 0 until clipData.itemCount) {
-                val item = clipData.getItemAt(i)
-                val text = item?.text?.toString() ?: item?.coerceToText(this)?.toString()
-                if (!text.isNullOrBlank()) {
-                    TikTokDownloadManager.getInstance(this).onClipboardUpdated(text)
-                    serviceScope.launch {
-                        val app = application as? NXVApplication ?: NXVApplication.instance
-                        app.repository.addClipboardItem(text)
-                    }
+                val item = clipData.getItemAt(i) ?: continue
+                val text = item.text?.toString() // plain text only: never coerce a content:// URI into text
+                if (!text.isNullOrBlank()) texts.add(text)
+            }
+            val signature = texts.joinToString("\u0000")
+            if (signature.isEmpty()) return
+            if (!force && signature == lastSyncedClipText) return
+            lastSyncedClipText = signature
+
+            if (isSensitive || isCurrentFieldPassword) return
+
+            texts.forEach { text ->
+                TikTokDownloadManager.getInstance(this).onClipboardUpdated(text)
+                serviceScope.launch {
+                    val app = application as? NXVApplication ?: NXVApplication.instance
+                    app.repository.addClipboardItem(text)
                 }
             }
         } catch (_: Exception) {}

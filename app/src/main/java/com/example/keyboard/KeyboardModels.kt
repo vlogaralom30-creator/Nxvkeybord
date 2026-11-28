@@ -13,8 +13,7 @@ enum class KeyboardMode {
     TEXT_EDIT,
     NUMBER_PAD,
     VOICE,
-    MEDIA,
-    WEB_VIDEO
+    MEDIA
 }
 
 enum class OneHandedMode(val modeKey: String) {

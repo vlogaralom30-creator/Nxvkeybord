@@ -132,10 +132,6 @@ fun SuggestionStrip(
     onMediaTogglePlayPause: () -> Unit = {},
     onMediaOpenBrowser: () -> Unit = {},
     onMediaClosePlayer: () -> Unit = {},
-    isVideoOverlayActive: Boolean = false,
-    isVideoPlaying: Boolean = false,
-    onToggleVideoPlayPause: () -> Unit = {},
-    onOpenVideoOverlaySettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -415,53 +411,6 @@ fun SuggestionStrip(
                     }
                 }
 
-                // Video Overlay Quick Controller (Positioned right beside Voice Mic button)
-                if (isVideoOverlayActive) {
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 3.dp)
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isVideoPlaying) palette.accentColor.copy(alpha = 0.22f)
-                                else palette.keyBackground
-                            )
-                            .border(
-                                width = 1.2.dp,
-                                color = if (isVideoPlaying) palette.accentColor else palette.keyBorderColor.copy(alpha = 0.45f),
-                                shape = CircleShape
-                            )
-                            .clickable { onToggleVideoPlayPause() }
-                            .testTag("video_controller_play_pause_btn"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isVideoPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isVideoPlaying) "Pause Video Overlay" else "Play Video Overlay",
-                            tint = if (isVideoPlaying) palette.accentColor else palette.textColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 3.dp)
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(palette.keyBackground.copy(alpha = 0.6f))
-                            .clickable { onOpenVideoOverlaySettings() }
-                            .testTag("video_overlay_quick_launch_btn"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Videocam,
-                            contentDescription = "Video Overlay",
-                            tint = palette.textColor.copy(alpha = 0.85f),
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                }
-
                 // Voice Mic Button (Positioned on the RIGHT side of the suggestion bar)
                 VoiceMicButton(
                     isListening = isVoiceListening,
@@ -545,16 +494,6 @@ fun SuggestionStrip(
                             isActive = activeMediaTitle.isNotBlank(),
                             tag = "toolbar_media",
                             onClick = onMediaClick
-                        )
-
-                        // 2.3b Video Overlay Background Action
-                        ActionToolChip(
-                            icon = Icons.Default.SwitchVideo,
-                            label = if (isVideoOverlayActive) "Video Overlay 🎬" else "Video Overlay",
-                            palette = palette,
-                            isActive = isVideoOverlayActive,
-                            tag = "toolbar_video_overlay",
-                            onClick = onOpenVideoOverlaySettings
                         )
 
                         // 2. Text Edit Pad Action

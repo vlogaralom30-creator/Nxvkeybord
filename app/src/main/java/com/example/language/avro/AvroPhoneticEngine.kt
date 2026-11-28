@@ -850,14 +850,20 @@ class AvroPhoneticEngine {
 
             // Anusbar vs Nga check
             if (c == 'n' && i + 1 < len && input[i + 1] == 'g') {
-                if (i + 2 < len && isVowelChar(input[i + 2])) {
+                if (i + 2 < len && input[i + 2] == 'g') {
+                    // "ngg" -> ঙ্গ (explicit)
+                    result.append("ঙ্গ")
+                    prevCharWasConsonant = true
+                    i += 3
+                    continue
+                } else if (i + 2 < len && isVowelChar(input[i + 2])) {
                     // followed by vowel: ঙ্গ
                     result.append("ঙ্গ")
                     prevCharWasConsonant = true
                     i += 2
                     continue
-                } else if (i + 2 == len || !isAlphabet(input[i + 2])) {
-                    // end of word: ং
+                } else {
+                    // end of word, symbol, or consonant (bangla, sangskriti): ং
                     result.append(ANUSBAR)
                     prevCharWasConsonant = false
                     i += 2
@@ -870,6 +876,7 @@ class AvroPhoneticEngine {
             if (c == 'r' && i + 1 < len && !isVowelChar(input[i + 1]) && input[i + 1] != 'r' && isAlphabet(input[i + 1])) {
                 val matchConsonant = matchConsonant(input, i + 1)
                 if (matchConsonant != null) {
+                    if (prevCharWasConsonant) result.append(HASANTA)
                     result.append("র").append(HASANTA).append(matchConsonant.bengali)
                     i += 1 + matchConsonant.length
                     prevCharWasConsonant = true
@@ -897,6 +904,22 @@ class AvroPhoneticEngine {
                     i++
                     continue
                 }
+            }
+
+            // 'w' at the start of a syllable followed by a vowel: ওয় + kar (wa -> ওয়া)
+            if (c == 'w' && !prevCharWasConsonant && i + 1 < len && isVowelChar(input[i + 1])) {
+                result.append("ওয়")
+                prevCharWasConsonant = true
+                i++
+                continue
+            }
+
+            // 'ri' that is not after a consonant is র + ি (bari -> বারি), NOT the vowel ঋ ('rri' is ঋ)
+            if (!prevCharWasConsonant && c == 'r' && i + 1 < len && input[i + 1] == 'i') {
+                result.append("র")
+                prevCharWasConsonant = true
+                i++
+                continue
             }
 
             // Check Vowels
@@ -940,18 +963,22 @@ class AvroPhoneticEngine {
 
     private data class MatchResult(val pattern: String, val bengali: String, val length: Int)
 
-    private fun matchVowel(input: String, startIndex: Int): MatchResult? {
-        val sub = input.substring(startIndex)
-        val candidates = listOf(
-            3 to listOf("rri", "rRI"),
-            2 to listOf("aa", "ee", "oo", "oi", "OI", "ou", "OU", "ow", "ri"),
-            1 to listOf("a", "A", "i", "I", "u", "U", "e", "E", "o", "O")
-        )
+    private val vowelCandidates: List<Pair<Int, List<String>>> = listOf(
+        3 to listOf("rri", "rRI"),
+        2 to listOf("aa", "ee", "oo", "oi", "OI", "ou", "OU", "ow", "ri"),
+        1 to listOf("a", "A", "i", "I", "u", "U", "e", "E", "o", "O")
+    )
 
-        for ((len, list) in candidates) {
-            if (sub.length >= len) {
+    // Computed once (was re-sorted on every call, several times per key press)
+    private val sortedConsonantKeys: List<String> by lazy {
+        CONSONANTS.keys.sortedByDescending { it.length }
+    }
+
+    private fun matchVowel(input: String, startIndex: Int): MatchResult? {
+        for ((len, list) in vowelCandidates) {
+            if (input.length - startIndex >= len) {
                 for (pattern in list) {
-                    if (sub.startsWith(pattern)) {
+                    if (input.startsWith(pattern, startIndex)) {
                         val bengali = INDEPENDENT_VOWELS[pattern] ?: continue
                         return MatchResult(pattern, bengali, len)
                     }
@@ -962,11 +989,8 @@ class AvroPhoneticEngine {
     }
 
     private fun matchConsonant(input: String, startIndex: Int): MatchResult? {
-        val sub = input.substring(startIndex)
-        val sortedKeys = CONSONANTS.keys.sortedByDescending { it.length }
-
-        for (key in sortedKeys) {
-            if (sub.startsWith(key)) {
+        for (key in sortedConsonantKeys) {
+            if (input.startsWith(key, startIndex)) {
                 val bengali = CONSONANTS[key] ?: continue
                 return MatchResult(key, bengali, key.length)
             }

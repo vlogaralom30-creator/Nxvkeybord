@@ -19,3 +19,16 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- NXV: safe release rules (no obfuscation of app code: Moshi reflection / Room / Retrofit models stay intact) ---
+-keep class com.example.** { *; }
+-keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod, SourceFile, LineNumberTable
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keep class kotlin.Metadata { *; }
+# Drop verbose/debug logging in release builds (clipboard/typing data must not reach logcat)
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

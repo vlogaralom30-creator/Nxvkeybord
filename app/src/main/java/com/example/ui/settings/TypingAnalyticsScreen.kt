@@ -244,6 +244,27 @@ fun TypingAnalyticsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            // Typed-text history is OFF by default (privacy). The user must opt in explicitly.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("টাইপ করা টেক্সটের ইতিহাস সংরক্ষণ", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "বন্ধ থাকলে কোনো লেখা সংরক্ষিত হয় না। পাসওয়ার্ড, ইমেইল, URL ও ইনকগনিটো ফিল্ডে কখনো সংরক্ষিত হয় না।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = settings.typingLogEnabled,
+                    onCheckedChange = { enabled ->
+                        scope.launch { com.example.NXVApplication.instance.preferences.updateTypingLogEnabled(enabled) }
+                    }
+                )
+            }
             // Overview KPI Cards
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(

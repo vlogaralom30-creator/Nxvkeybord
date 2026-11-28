@@ -113,12 +113,15 @@ fun VoiceTypingKeyboardLayout(
     var errorMessage by remember { mutableStateOf("") }
 
     // Check Audio Permission
-    val hasPermission = remember(context) {
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
+    var hasPermission by remember(context) {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        )
     }
+    var retryCount by remember { mutableStateOf(0) }
 
     // Speech Recognizer instance
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
@@ -147,6 +150,7 @@ fun VoiceTypingKeyboardLayout(
                     }
 
                     override fun onBeginningOfSpeech() {
+                        retryCount = 0
                         statusText = "🗣️ Speaking..."
                     }
 
@@ -164,8 +168,22 @@ fun VoiceTypingKeyboardLayout(
                     }
 
                     override fun onError(error: Int) {
-                        voiceState = VoiceState.ERROR
                         audioRmsLevel = 0f
+                        val transient = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                            error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                            error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                            error == SpeechRecognizer.ERROR_CLIENT
+                        if (transient && retryCount < 2 && voiceState != VoiceState.IDLE) {
+                            retryCount += 1
+                            try { speechRecognizer?.cancel() } catch (_: Exception) {}
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                if (voiceState != VoiceState.IDLE) startListening()
+                            }, 400L)
+                            return
+                        }
+                        try { speechRecognizer?.destroy() } catch (_: Exception) {}
+                        speechRecognizer = null
+                        voiceState = VoiceState.ERROR
                         errorMessage = when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH -> "No speech recognized. Please try again."
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Speech timeout. Tap mic to retry."
@@ -216,6 +234,8 @@ fun VoiceTypingKeyboardLayout(
                 putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, langTag)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             }
 
             speechRecognizer?.startListening(intent)
@@ -386,6 +406,13 @@ fun VoiceTypingKeyboardLayout(
                     Button(
                         onClick = {
                             onOpenSettingsForPermission?.invoke()
+                            VoicePermissionActivity.requestPermission(context) { granted ->
+                                hasPermission = granted
+                                if (granted) {
+                                    voiceState = VoiceState.IDLE
+                                    startListening()
+                                }
+                            }
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.accentColor,

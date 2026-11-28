@@ -137,7 +137,6 @@ fun LocalMediaBrowserLayout(
     palette: KeyboardPalette,
     onCloseBrowser: () -> Unit,
     onPlayMedia: (filePath: String, isAudio: Boolean, title: String) -> Unit,
-    onSetVideoOverlay: ((filePath: String, title: String) -> Unit)? = null,
     onPasteText: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -471,45 +470,6 @@ fun LocalMediaBrowserLayout(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Pick from Gallery Button
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(palette.accentColor)
-                        .clickable {
-                            VideoPickerActivity.pickVideo(context) { uri, name ->
-                                if (uri != null) {
-                                    if (onSetVideoOverlay != null) {
-                                        onSetVideoOverlay(uri.toString(), name)
-                                    } else {
-                                        onPlayMedia(uri.toString(), false, name)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(horizontal = 6.dp, vertical = 5.dp)
-                        .testTag("browser_btn_gallery"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Videocam,
-                            contentDescription = "Gallery Video",
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "Gallery",
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
                 // Search toggle
                 Box(
                     modifier = Modifier
@@ -1046,29 +1006,6 @@ fun LocalMediaBrowserLayout(
                                         Text(
                                             text = "Play",
                                             color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-
-                                // 1b. Set as Keyboard Background Video Overlay
-                                if (!item.isAudio && onSetVideoOverlay != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(palette.accentColor.copy(alpha = 0.2f))
-                                            .border(1.dp, palette.accentColor.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                            .clickable {
-                                                onSetVideoOverlay(item.filePath, item.title)
-                                            }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                                            .testTag("browser_overlay_btn_${item.id.hashCode()}"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "🎬 BG",
-                                            color = palette.accentColor,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         )

@@ -16,8 +16,14 @@ interface ClipboardDao {
     @Query("SELECT * FROM clipboard_items ORDER BY isPinned DESC, timestamp DESC LIMIT 500")
     fun getAllItems(): Flow<List<ClipboardItem>>
 
+    @Query("SELECT * FROM clipboard_items ORDER BY isPinned DESC, timestamp DESC LIMIT 500")
+    suspend fun getAllStatic(): List<ClipboardItem>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: ClipboardItem): Long
+
+    @Query("SELECT * FROM clipboard_items WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): ClipboardItem?
 
     @Query("SELECT * FROM clipboard_items WHERE text = :text LIMIT 1")
     suspend fun findByText(text: String): ClipboardItem?
@@ -43,6 +49,9 @@ interface ShortcutDao {
     @Query("SELECT * FROM text_shortcuts ORDER BY shortcut ASC")
     fun getAllShortcuts(): Flow<List<TextShortcut>>
 
+    @Query("SELECT * FROM text_shortcuts ORDER BY shortcut ASC")
+    suspend fun getAllStatic(): List<TextShortcut>
+
     @Query("SELECT * FROM text_shortcuts WHERE LOWER(shortcut) = LOWER(:shortcut) LIMIT 1")
     suspend fun getExpansionFor(shortcut: String): TextShortcut?
 
@@ -67,11 +76,20 @@ interface DictionaryDao {
     @Query("SELECT * FROM dictionary_words ORDER BY frequency DESC")
     fun getAllWords(): Flow<List<DictionaryWord>>
 
+    @Query("SELECT * FROM dictionary_words WHERE frequency >= 2 ORDER BY frequency DESC LIMIT :limit")
+    suspend fun getHighFrequencyWords(limit: Int = 100): List<DictionaryWord>
+
+    @Query("SELECT * FROM dictionary_words ORDER BY frequency DESC LIMIT :limit")
+    suspend fun getAllWordsStatic(limit: Int = 500): List<DictionaryWord>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertWord(word: DictionaryWord): Long
 
     @Query("UPDATE dictionary_words SET frequency = frequency + 1 WHERE word = :word AND locale = :locale")
     suspend fun incrementFrequency(word: String, locale: String)
+
+    @Query("UPDATE dictionary_words SET frequency = MAX(frequency, :frequency) WHERE word = :word AND locale = :locale")
+    suspend fun raiseFrequency(word: String, locale: String, frequency: Int)
 
     @Query("DELETE FROM dictionary_words WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -84,6 +102,9 @@ interface DictionaryDao {
 interface CredentialDao {
     @Query("SELECT * FROM saved_credentials ORDER BY isPinned DESC, timestamp DESC")
     fun getAllCredentials(): Flow<List<SavedCredential>>
+
+    @Query("SELECT * FROM saved_credentials")
+    suspend fun getAllStatic(): List<SavedCredential>
 
     @Query("SELECT * FROM saved_credentials WHERE packageName = :packageName OR LOWER(serviceName) LIKE '%' || LOWER(:query) || '%' ORDER BY timestamp DESC")
     suspend fun getCredentialsFor(packageName: String, query: String): List<SavedCredential>

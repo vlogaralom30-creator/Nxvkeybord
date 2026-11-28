@@ -12,6 +12,7 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -38,37 +39,69 @@ class EncryptedCredentialStorageService(
     private val _credentialsFlow = MutableStateFlow<List<SavedCredential>>(emptyList())
     val credentialsFlow: Flow<List<SavedCredential>> = _credentialsFlow.asStateFlow()
 
-    private val sharedPreferences: SharedPreferences by lazy {
+    /** null when the Keystore / encrypted prefs cannot be used. We NEVER fall back to plaintext storage. */
+    private val sharedPreferences: SharedPreferences? by lazy {
         initEncryptedSharedPreferences()
     }
 
-    init {
-        // Initial load
-        loadCredentialsFromDisk()
+    @Volatile private var loaded = false
+
+    fun isVaultAvailable(): Boolean = sharedPreferences != null
+
+    private suspend fun ensureLoaded() {
+        if (loaded) return
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                if (!loaded) {
+                    loadCredentialsFromDisk()
+                    loaded = true
+                }
+            }
+        }
     }
 
-    private fun initEncryptedSharedPreferences(): SharedPreferences {
-        return try {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
+    init {
+        // Load off the main thread (Keystore + disk I/O must not run in Application.onCreate)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + ioDispatcher).launch { ensureLoaded() }
+    }
 
-            EncryptedSharedPreferences.create(
-                context,
-                PREFS_FILE_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
+    private fun createEncryptedPrefs(): SharedPreferences {
+        val masterKey = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        return EncryptedSharedPreferences.create(
+            context,
+            PREFS_FILE_NAME,
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
+
+    private fun initEncryptedSharedPreferences(): SharedPreferences? {
+        return try {
+            createEncryptedPrefs()
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to initialize EncryptedSharedPreferences, using standard secure fallback", e)
-            context.getSharedPreferences("${PREFS_FILE_NAME}_fallback", Context.MODE_PRIVATE)
+            // Typical cause: restored to a new device / Keystore key lost -> old data is unreadable. Reset the vault.
+            Log.w(TAG, "Encrypted vault unreadable, resetting it", e)
+            try {
+                context.deleteSharedPreferences(PREFS_FILE_NAME)
+                createEncryptedPrefs()
+            } catch (e2: Exception) {
+                Log.e(TAG, "Encrypted vault unavailable; credentials will not be persisted", e2)
+                null
+            }
         }
     }
 
     private fun loadCredentialsFromDisk() {
         try {
-            val rawJson = sharedPreferences.getString(KEY_CREDENTIALS_DATA, null)
+            val prefs = sharedPreferences
+            if (prefs == null) {
+                _credentialsFlow.value = emptyList()
+                return
+            }
+            val rawJson = prefs.getString(KEY_CREDENTIALS_DATA, null)
             if (!rawJson.isNullOrBlank()) {
                 val list = jsonAdapter.fromJson(rawJson) ?: emptyList()
                 _credentialsFlow.value = list.sortedWith(
@@ -91,10 +124,10 @@ class EncryptedCredentialStorageService(
                     .thenByDescending { it.timestamp }
             )
             val json = jsonAdapter.toJson(sorted)
-            sharedPreferences.edit()
-                .putString(KEY_CREDENTIALS_DATA, json)
-                .putLong(KEY_LAST_UPDATED, System.currentTimeMillis())
-                .apply()
+            sharedPreferences?.edit()
+                ?.putString(KEY_CREDENTIALS_DATA, json)
+                ?.putLong(KEY_LAST_UPDATED, System.currentTimeMillis())
+                ?.apply()
             _credentialsFlow.value = sorted
         } catch (e: Exception) {
             Log.e(TAG, "Error persisting encrypted credentials", e)
@@ -107,12 +140,14 @@ class EncryptedCredentialStorageService(
         password: String,
         packageName: String = "",
         isPinned: Boolean = false
-    ): SavedCredential = withContext(ioDispatcher) {
+    ): SavedCredential {
+        ensureLoaded()
+        return withContext(ioDispatcher) {
         mutex.withLock {
             val currentList = _credentialsFlow.value.toMutableList()
             val cleanService = if (serviceName.isNotBlank()) serviceName.trim() else packageName.ifBlank { "Account" }
             val cleanUsername = username.trim()
-            val cleanPassword = password.trim()
+            val cleanPassword = password // never alter a secret
 
             // Check if matching credential already exists
             val existingIndex = currentList.indexOfFirst {
@@ -148,9 +183,12 @@ class EncryptedCredentialStorageService(
             persistCredentialsToDisk(currentList)
             savedItem
         }
+        }
     }
 
-    suspend fun deleteCredential(id: Long): Boolean = withContext(ioDispatcher) {
+    suspend fun deleteCredential(id: Long): Boolean { ensureLoaded(); return deleteCredentialLocked(id) }
+
+    private suspend fun deleteCredentialLocked(id: Long): Boolean = withContext(ioDispatcher) {
         mutex.withLock {
             val currentList = _credentialsFlow.value.toMutableList()
             val removed = currentList.removeAll { it.id == id }
@@ -161,7 +199,9 @@ class EncryptedCredentialStorageService(
         }
     }
 
-    suspend fun togglePinCredential(credential: SavedCredential): SavedCredential = withContext(ioDispatcher) {
+    suspend fun togglePinCredential(credential: SavedCredential): SavedCredential { ensureLoaded(); return togglePinLocked(credential) }
+
+    private suspend fun togglePinLocked(credential: SavedCredential): SavedCredential = withContext(ioDispatcher) {
         mutex.withLock {
             val currentList = _credentialsFlow.value.toMutableList()
             val index = currentList.indexOfFirst { it.id == credential.id }
@@ -176,31 +216,36 @@ class EncryptedCredentialStorageService(
         }
     }
 
-    suspend fun clearAllCredentials(): Unit = withContext(ioDispatcher) {
+    suspend fun clearAllCredentials() { ensureLoaded(); clearAllLocked() }
+
+    private suspend fun clearAllLocked(): Unit = withContext(ioDispatcher) {
         mutex.withLock {
             persistCredentialsToDisk(emptyList())
         }
     }
 
+    /**
+     * Autofill candidates for an app. Matches the app package EXACTLY.
+     * Browsers share one package for every website, so nothing is offered automatically there
+     * (use the vault panel to pick explicitly). A blank package never matches everything.
+     */
     suspend fun getCredentialsForPackageOrQuery(
         packageName: String,
         query: String = ""
-    ): List<SavedCredential> = withContext(ioDispatcher) {
-        val all = _credentialsFlow.value
-        val cleanPkg = packageName.trim()
-        val cleanQuery = query.trim()
-
-        all.filter { cred ->
-            (cleanPkg.isNotBlank() && cred.packageName.equals(cleanPkg, ignoreCase = true)) ||
-                    (cleanQuery.isNotBlank() && (
-                            cred.serviceName.contains(cleanQuery, ignoreCase = true) ||
-                                    cred.username.contains(cleanQuery, ignoreCase = true)
-                            )) ||
-                    (cleanPkg.isBlank() && cleanQuery.isBlank())
-        }.sortedWith(
-            compareByDescending<SavedCredential> { it.isPinned }
-                .thenByDescending { it.timestamp }
-        )
+    ): List<SavedCredential> {
+        ensureLoaded()
+        return withContext(ioDispatcher) {
+            val cleanPkg = packageName.trim()
+            if (cleanPkg.isBlank() || cleanPkg.lowercase() in BROWSER_PACKAGES) {
+                return@withContext emptyList()
+            }
+            _credentialsFlow.value
+                .filter { it.packageName.equals(cleanPkg, ignoreCase = true) }
+                .sortedWith(
+                    compareByDescending<SavedCredential> { it.isPinned }
+                        .thenByDescending { it.timestamp }
+                )
+        }
     }
 
     suspend fun findMatchingCredential(
@@ -226,5 +271,15 @@ class EncryptedCredentialStorageService(
         private const val PREFS_FILE_NAME = "nxv_encrypted_vault_prefs"
         private const val KEY_CREDENTIALS_DATA = "encrypted_credentials_payload"
         private const val KEY_LAST_UPDATED = "encrypted_credentials_last_updated"
+
+        /** Browsers share one package for all sites, so package-based autofill is unsafe there. */
+        private val BROWSER_PACKAGES = setOf(
+            "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
+            "com.google.android.apps.chrome", "org.chromium.chrome", "org.mozilla.firefox",
+            "org.mozilla.firefox_beta", "org.mozilla.fenix", "org.mozilla.focus", "com.brave.browser",
+            "com.microsoft.emmx", "com.opera.browser", "com.opera.mini.native", "com.sec.android.app.sbrowser",
+            "com.duckduckgo.mobile.android", "com.kiwibrowser.browser", "com.vivaldi.browser",
+            "com.UCMobile.intl", "com.android.browser", "com.mi.globalbrowser", "com.google.android.googlequicksearchbox"
+        )
     }
 }

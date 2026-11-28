@@ -91,7 +91,7 @@ jobs:
           files: artifacts/NXV-Keyboard-Debug.apk
           name: Release ${{ github.ref_name }}
           draft: false
-          prerelease: false
+          prerelease: true
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

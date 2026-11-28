@@ -106,11 +106,11 @@ object SocialMediaExtractor {
 
                 if (code == 0 && json.has("data")) {
                     val data = json.getJSONObject("data")
-                    val title = data.optString("title", "TikTok Video")
-                    var play = data.optString("play", null)
-                    var hdplay = data.optString("hdplay", null)
-                    var music = data.optString("music", null)
-                    val cover = data.optString("cover", null)
+                    val title = (data.optStr("title") ?: "TikTok Video")
+                    var play = data.optStr("play")
+                    var hdplay = data.optStr("hdplay")
+                    var music = data.optStr("music")
+                    val cover = data.optStr("cover")
                     val duration = data.optInt("duration", 0)
 
                     val diggCount = data.optLong("digg_count", 0L)
@@ -121,14 +121,14 @@ object SocialMediaExtractor {
                     var authorUniqueId: String? = null
                     if (data.has("author")) {
                         val authorObj = data.getJSONObject("author")
-                        authorNickname = authorObj.optString("nickname", null)
-                        authorUniqueId = authorObj.optString("unique_id", null)
+                        authorNickname = authorObj.optStr("nickname")
+                        authorUniqueId = authorObj.optStr("unique_id")
                     }
 
                     var musicTitle: String? = null
                     if (data.has("music_info")) {
                         val musicObj = data.getJSONObject("music_info")
-                        musicTitle = musicObj.optString("title", null)
+                        musicTitle = musicObj.optStr("title")
                     }
 
                     // Normalize relative URLs
@@ -228,11 +228,11 @@ object SocialMediaExtractor {
                 val json = JSONObject(responseStr)
                 val dataObj = if (json.has("data") && json.opt("data") is JSONObject) json.getJSONObject("data") else json
 
-                val title = dataObj.optString("title", if (platform == SocialPlatform.FACEBOOK) "Facebook Video" else "TikTok Video")
-                var hdplay = dataObj.optString("hdplay", null)
-                var play = dataObj.optString("play", null)
-                var music = dataObj.optString("music", null)
-                val cover = dataObj.optString("cover", null)
+                val title = (dataObj.optStr("title") ?: if (platform == SocialPlatform.FACEBOOK) "Facebook Video" else "TikTok Video")
+                var hdplay = dataObj.optStr("hdplay")
+                var play = dataObj.optStr("play")
+                var music = dataObj.optStr("music")
+                val cover = dataObj.optStr("cover")
 
                 if (hdplay.isNullOrBlank()) hdplay = null
                 if (play.isNullOrBlank()) play = null
@@ -453,7 +453,7 @@ object SocialMediaExtractor {
                 val responseStr = response.body?.string() ?: continue
                 val json = JSONObject(responseStr)
 
-                val streamUrl = json.optString("url", null)
+                val streamUrl = json.optStr("url")
                 if (!streamUrl.isNullOrBlank()) {
                     return SocialMediaMetadata(
                         platform = platform,
@@ -487,4 +487,12 @@ object SocialMediaExtractor {
             .replace("&#039;", "'")
             .replace("&#39;", "'")
     }
+}
+
+
+/** org.json returns the literal string "null" for a JSON null; treat null / blank / "null" as missing. */
+private fun org.json.JSONObject.optStr(key: String): String? {
+    if (!has(key) || isNull(key)) return null
+    val v = optString(key, "")
+    return if (v.isBlank() || v.equals("null", ignoreCase = true)) null else v
 }

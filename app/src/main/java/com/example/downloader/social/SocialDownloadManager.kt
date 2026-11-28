@@ -14,6 +14,8 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,6 +88,7 @@ class SocialDownloadManager(private val context: Context) {
         private const val TAG = "SocialDownloader"
         private const val CHANNEL_ID = "social_downloader_channel"
         private const val NOTIFICATION_ID = 5050
+        private const val MAX_DOWNLOAD_BYTES = 1_000_000_000L // 1 GB safety cap
 
         @Volatile
         private var INSTANCE: SocialDownloadManager? = null
@@ -247,14 +250,25 @@ class SocialDownloadManager(private val context: Context) {
                 currentMetadata = mediaInfo
 
                 val downloadTargetUrl = when {
-                    isAudio -> mediaInfo.downloadAudioUrl ?: mediaInfo.downloadSdUrl ?: mediaInfo.downloadHdUrl
+                    isAudio -> mediaInfo.downloadAudioUrl
                     quality.contains("1080") || quality.contains("HD") -> mediaInfo.downloadHdUrl ?: mediaInfo.downloadSdUrl
                     else -> mediaInfo.downloadSdUrl ?: mediaInfo.downloadHdUrl
                 }
 
                 if (downloadTargetUrl.isNullOrBlank()) {
                     _state.value = SocialDownloadState.Error(
-                        "No direct download stream found for $quality.",
+                        if (isAudio) "No audio stream is available for this video." else "No direct download stream found for $quality.",
+                        url,
+                        platform
+                    )
+                    cancelNotification()
+                    return@launch
+                }
+
+                val safeUrl = sanitizeMediaUrl(downloadTargetUrl)
+                if (safeUrl == null) {
+                    _state.value = SocialDownloadState.Error(
+                        "Blocked an unsafe download address.",
                         url,
                         platform
                     )
@@ -265,11 +279,6 @@ class SocialDownloadManager(private val context: Context) {
                 // 2. Perform streaming download
                 val cleanTitle = mediaInfo.title.take(30).replace(Regex("[^a-zA-Z0-9_\\-]"), "_").trim('_')
                 val baseName = if (cleanTitle.isNotBlank()) cleanTitle else "${platform.displayName}_${System.currentTimeMillis()}"
-                val extension = if (isAudio) "mp3" else "mp4"
-                val fileName = "${baseName}_$quality.$extension"
-
-                val destinationDir = getDownloadDirectory(platform)
-                val outputFile = File(destinationDir, fileName)
 
                 _state.value = SocialDownloadState.Downloading(
                     url = url,
@@ -283,14 +292,16 @@ class SocialDownloadManager(private val context: Context) {
                 )
 
                 val downloadRequest = Request.Builder()
-                    .url(downloadTargetUrl)
+                    .url(safeUrl)
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36")
                     .build()
 
                 val response = okHttpClient.newCall(downloadRequest).execute()
                 if (!response.isSuccessful) {
+                    val code = response.code
+                    response.close()
                     _state.value = SocialDownloadState.Error(
-                        "Server error (${response.code}). Failed to download.",
+                        "Server error ($code). Failed to download.",
                         url,
                         platform
                     )
@@ -299,34 +310,76 @@ class SocialDownloadManager(private val context: Context) {
                 }
 
                 val body = response.body ?: run {
+                    response.close()
                     _state.value = SocialDownloadState.Error("Empty file received.", url, platform)
                     cancelNotification()
                     return@launch
                 }
 
+                val contentType = (body.contentType()?.toString() ?: "").lowercase()
                 val totalBytes = body.contentLength()
+                if (contentType.startsWith("text/") || contentType.contains("json") || contentType.contains("html") ||
+                    totalBytes > MAX_DOWNLOAD_BYTES
+                ) {
+                    response.close()
+                    _state.value = SocialDownloadState.Error(
+                        "The server did not return a valid media file.",
+                        url,
+                        platform
+                    )
+                    cancelNotification()
+                    return@launch
+                }
+
+                // File name / extension come from what the server really sent
+                val extension = when {
+                    !isAudio -> "mp4"
+                    contentType.contains("mp4") || contentType.contains("aac") || contentType.contains("m4a") -> "m4a"
+                    else -> "mp3"
+                }
+                val destinationDir = getDownloadDirectory(platform)
+                var outputFile = File(destinationDir, "${baseName}_$quality.$extension")
+                var dupIndex = 1
+                while (outputFile.exists()) { // never silently overwrite an earlier download
+                    outputFile = File(destinationDir, "${baseName}_${quality}_$dupIndex.$extension")
+                    dupIndex++
+                }
+                val fileName = outputFile.name
+                val partFile = File(destinationDir, "$fileName.part")
+
                 var downloadedBytes: Long = 0
                 val inputStream = body.byteStream()
-                val outputStream = FileOutputStream(outputFile)
+                val outputStream = FileOutputStream(partFile)
 
                 val buffer = ByteArray(16384)
                 var bytesRead: Int
                 var lastProgress = 0
+                var lastReportedBytes = 0L
 
+                try {
                 inputStream.use { input ->
                     outputStream.use { output ->
                         while (input.read(buffer).also { bytesRead = it } != -1) {
+                            ensureActive()
                             output.write(buffer, 0, bytesRead)
                             downloadedBytes += bytesRead
+                            if (downloadedBytes > MAX_DOWNLOAD_BYTES) throw java.io.IOException("File too large")
 
                             val progress = if (totalBytes > 0) {
                                 ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
                             } else {
-                                -1
+                                0
                             }
 
-                            if (progress != lastProgress && (progress % 2 == 0 || progress == 100)) {
+                            val shouldReport = if (totalBytes > 0) {
+                                progress != lastProgress && (progress % 2 == 0 || progress == 100)
+                            } else {
+                                downloadedBytes - lastReportedBytes >= 262_144L // unknown size: report by bytes
+                            }
+
+                            if (shouldReport) {
                                 lastProgress = progress
+                                lastReportedBytes = downloadedBytes
                                 _state.value = SocialDownloadState.Downloading(
                                     url = url,
                                     platform = platform,
@@ -347,12 +400,19 @@ class SocialDownloadManager(private val context: Context) {
                         output.flush()
                     }
                 }
+                } catch (t: Throwable) {
+                    partFile.delete() // never leave a partial file behind (cancel / network error)
+                    throw t
+                }
 
-                // Notify MediaScanner
+                if (!partFile.renameTo(outputFile)) {
+                    partFile.copyTo(outputFile, overwrite = true)
+                    partFile.delete()
+                }
+
+                // Make the file visible to gallery / music apps (works on every API level)
                 try {
-                    val mediaScanIntent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
-                    mediaScanIntent.data = Uri.fromFile(outputFile)
-                    context.sendBroadcast(mediaScanIntent)
+                    android.media.MediaScannerConnection.scanFile(context, arrayOf(outputFile.absolutePath), null, null)
                 } catch (_: Exception) {}
 
                 _state.value = SocialDownloadState.Success(
@@ -380,12 +440,26 @@ class SocialDownloadManager(private val context: Context) {
         }
     }
 
+    /** HTTPS only, no localhost / private / raw-IP hosts. Returns null if the URL must not be fetched. */
+    private fun sanitizeMediaUrl(raw: String): okhttp3.HttpUrl? {
+        val upgraded = if (raw.startsWith("http://", ignoreCase = true)) "https://" + raw.substring(7) else raw
+        val parsed = upgraded.toHttpUrlOrNull() ?: return null
+        if (!parsed.isHttps) return null
+        val host = parsed.host.lowercase()
+        if (host == "localhost" || host.endsWith(".local") || host.endsWith(".internal")) return null
+        if (host.all { it.isDigit() || it == '.' } || host.contains(':')) return null // raw IPv4 / IPv6 literals
+        return parsed
+    }
+
     private fun getDownloadDirectory(platform: SocialPlatform): File {
-        val publicDownloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        if (publicDownloads != null && (publicDownloads.exists() || publicDownloads.mkdirs())) {
-            val folder = File(publicDownloads, platform.displayName)
-            if (!folder.exists()) folder.mkdirs()
-            return folder
+        // Android 10+ (scoped storage): the public Download folder is not writable via File APIs, so use
+        // app-specific storage there. Only use the public folder on API <= 29 when it is really writable.
+        if (android.os.Build.VERSION.SDK_INT <= 29) {
+            val publicDownloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (publicDownloads != null && (publicDownloads.exists() || publicDownloads.mkdirs())) {
+                val folder = File(publicDownloads, platform.displayName)
+                if ((folder.exists() || folder.mkdirs()) && folder.canWrite()) return folder
+            }
         }
         val appDownloads = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
         if (appDownloads != null && (appDownloads.exists() || appDownloads.mkdirs())) {
