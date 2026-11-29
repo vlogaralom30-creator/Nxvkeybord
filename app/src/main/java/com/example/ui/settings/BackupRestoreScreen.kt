@@ -250,7 +250,7 @@ fun BackupRestoreScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     BackupItemPill(icon = Icons.Default.Tune, label = "সব কিবোর্ড সেটিংস ও সাউন্ড/ভাইব্রেশন")
-                    BackupItemPill(icon = Icons.Default.Palette, label = "সিলেক্টেড থিম (Ridmik / NXV) ও কালার")
+                    BackupItemPill(icon = Icons.Default.Palette, label = "সিলেক্টেড থিম (Classic / NXV) ও কালার")
                     BackupItemPill(icon = Icons.Default.ContentPaste, label = "ক্লিপবোর্ডে থাকা কপিড টেক্সট ও লিংক")
                     BackupItemPill(icon = Icons.Default.Book, label = "পার্সোনাল ডিকশনারির শেখা বাংলা ও ইংরেজি শব্দ")
                     BackupItemPill(icon = Icons.Default.Lock, label = "টাইপিং অ্যানালিটিক্স, বর্ণ/শব্দ ফ্রিকোয়েন্সি ও মেসেজ")

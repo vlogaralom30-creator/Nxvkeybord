@@ -700,7 +700,7 @@ private fun OneHandedQuickSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "⚙️ One-Handed Arc Settings",
+                        text = "One-handed layout",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface

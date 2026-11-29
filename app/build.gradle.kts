@@ -1,12 +1,9 @@
-import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
-
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.roborazzi)
   alias(libs.plugins.secrets)
-  alias(libs.plugins.google.services)
 }
 
 android {
@@ -14,7 +11,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.nxvkeyboard.kypqz"
+    applicationId = "com.nxvkeyboard.app" // permanent once published: change BEFORE the first Play upload if you want another id
     minSdk = 24
     targetSdk = 36
     versionCode = 1
@@ -34,10 +31,12 @@ android {
       }
     }
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
+      if (file("${rootDir}/debug.keystore").exists()) {
+        storeFile = file("${rootDir}/debug.keystore")
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
+      }
     }
   }
 
@@ -50,9 +49,16 @@ android {
       // Use the real upload key when provided; otherwise sign with the debug key so
       // `assembleRelease` still produces an installable APK.
       signingConfig = if (signingConfigs.getByName("release").storeFile != null)
-        signingConfigs.getByName("release") else signingConfigs.getByName("debugConfig")
+        signingConfigs.getByName("release")
+      else if (signingConfigs.getByName("debugConfig").storeFile != null)
+        signingConfigs.getByName("debugConfig")
+      else signingConfigs.getByName("debug")
     }
-    debug { signingConfig = signingConfigs.getByName("debugConfig") }
+    debug {
+      // Use the project's debug keystore when present, otherwise Android's default debug key
+      signingConfig = if (signingConfigs.getByName("debugConfig").storeFile != null)
+        signingConfigs.getByName("debugConfig") else signingConfigs.getByName("debug")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -74,16 +80,13 @@ android {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
 }
 
-googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
-  implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   // implementation(libs.androidx.camera.camera2)

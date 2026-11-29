@@ -32,3 +32,17 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Tink (androidx.security.crypto) / annotation processors reference classes that are not shipped
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn javax.annotation.concurrent.**
+-dontwarn org.checkerframework.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-keep class com.google.crypto.tink.** { *; }
+-keep class androidx.security.crypto.** { *; }
+# Moshi (reflection adapter for Kotlin)
+-keep class kotlin.reflect.** { *; }
+-keep class com.squareup.moshi.** { *; }

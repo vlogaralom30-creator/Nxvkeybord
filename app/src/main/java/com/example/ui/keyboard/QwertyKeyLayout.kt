@@ -280,7 +280,7 @@ fun QwertyKeyLayout(
             }
 
             // Space Bar with Ridmik arrow indicators: ◄ English ► / ◄ বাংলা ►
-            val isRidmikTheme = palette.category.contains("Ridmik") || palette.themeId.startsWith("ridmik")
+            val isRidmikTheme = palette.category.contains("Bangla Classic") || palette.themeId.startsWith("ridmik")
             val spaceWeight = when {
                 !showEmojiKey -> 4.8f
                 else -> 3.8f

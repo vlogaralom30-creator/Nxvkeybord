@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">NXV Keyboard</string>
+    <string name="app_open_tagline">Smart Bangla, Avro &amp; English Typing</string>
+    <string name="app_open_brand">NAXXIVO</string>
+    <string name="app_open_initializing">Initializing keyboard engine...</string>
+    <string name="app_open_ready">Ready to type</string>
+    <string name="app_open_continue">Continue</string>
+    <string name="app_open_footer">v1.0.0 • 100% Offline &amp; Privacy-First</string>
 </resources>

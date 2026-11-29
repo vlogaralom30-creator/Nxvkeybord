@@ -693,7 +693,7 @@ class KeyboardDataRepository(
             append("</div>")
 
             append("<div class='card'>")
-            append("<h3>📊 Keyboard Summary</h3>")
+            append("<h3>Keyboard summary</h3>")
             append("<div class='grid'>")
             append("<div class='stat-box'><div class='stat-val'>${settings.keyboardOpenCount}</div><div>Keyboard Opens</div></div>")
             append("<div class='stat-box'><div class='stat-val'>${letters.sumOf { it.count }}</div><div>Letters Typed</div></div>")
@@ -702,7 +702,7 @@ class KeyboardDataRepository(
             append("</div></div>")
 
             append("<div class='card'>")
-            append("<h3>🔤 Top Typed Letters (বর্ণ ব্যবহারের পরিসংখ্যান)</h3>")
+            append("<h3>Top typed letters (বর্ণ ব্যবহারের পরিসংখ্যান)</h3>")
             append("<div class='grid'>")
             letters.take(24).forEach { l ->
                 append("<div class='stat-box'><div class='stat-val'>${esc(l.letter.toString())}</div><div>${l.count} times</div></div>")
@@ -710,14 +710,14 @@ class KeyboardDataRepository(
             append("</div></div>")
 
             append("<div class='card'>")
-            append("<h3>💬 Top Typed Words (শব্দ ব্যবহারের পরিসংখ্যান)</h3>")
+            append("<h3>Top typed words (শব্দ ব্যবহারের পরিসংখ্যান)</h3>")
             words.take(40).forEach { w ->
                 append("<span class='badge'>${esc(w.word)}: ${w.count}</span> ")
             }
             append("</div>")
 
             append("<div class='card'>")
-            append("<h3>📝 Recent Typed Text & Message Logs</h3>")
+            append("<h3>Recent typed text & Message Logs</h3>")
             logs.take(20).forEach { m ->
                 val time = dateFormat.format(Date(m.timestamp))
                 append("<div class='msg-item'>")

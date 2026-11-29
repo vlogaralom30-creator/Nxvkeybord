@@ -31,6 +31,7 @@ import com.example.data.entity.SavedCredential
 import com.example.data.entity.TextShortcut
 import com.example.data.preferences.KeyboardSettings
 import com.example.ui.settings.AboutScreen
+import com.example.ui.settings.AppOpenScreen
 import com.example.ui.settings.BackupRestoreScreen
 import com.example.ui.settings.ClipboardPrefsScreen
 import com.example.ui.settings.DictionaryScreen
@@ -120,23 +121,33 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    var currentScreen by remember(settingsLoaded, settings.onboardingCompleted, initialTarget, navNonce) {
-                        mutableStateOf(
-                            when {
-                                !settings.onboardingCompleted -> SettingsScreen.ONBOARDING
-                                initialTarget != null -> initialTarget
-                                else -> SettingsScreen.HOME
-                            }
-                        )
+                    var currentScreen by remember(initialTarget, navNonce) {
+                        mutableStateOf(initialTarget ?: SettingsScreen.APP_OPEN)
                     }
 
                     AnimatedContent(
-                        modifier = androidx.compose.ui.Modifier.alpha(if (settingsLoaded) 1f else 0f), // hide onboarding flash until DataStore is read
+                        modifier = androidx.compose.ui.Modifier.alpha(
+                            if (settingsLoaded || currentScreen == SettingsScreen.APP_OPEN) 1f else 0f
+                        ),
                         targetState = currentScreen,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },
                         label = "screen_transition"
                     ) { screen ->
                         when (screen) {
+                            SettingsScreen.APP_OPEN -> {
+                                AppOpenScreen(
+                                    isReady = settingsLoaded,
+                                    isKeyboardEnabled = isKeyboardEnabled,
+                                    onFinished = {
+                                        currentScreen = if (!settings.onboardingCompleted) {
+                                            SettingsScreen.ONBOARDING
+                                        } else {
+                                            SettingsScreen.HOME
+                                        }
+                                    }
+                                )
+                            }
+
                             SettingsScreen.ONBOARDING -> {
                                 OnboardingView(
                                     activeLanguages = settings.activeLanguages,

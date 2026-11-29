@@ -176,7 +176,7 @@ fun KeyboardCustomizeScreen(
 
             CustomizeSwitchTile(
                 icon = Icons.Default.Mood,
-                title = "Emoji Button (😊 ইমোজি বাটন)",
+                title = "Emoji Button (ইমোজি বাটন)",
                 subtitle = "Show dedicated emoji picker button on the bottom row",
                 checked = settings.showEmojiKey,
                 onCheckedChange = { onUpdateShowEmojiKey(it) },
@@ -185,7 +185,7 @@ fun KeyboardCustomizeScreen(
 
             CustomizeSwitchTile(
                 icon = Icons.Default.Language,
-                title = "Language Switcher (🌐 ভাষা পরিবর্তন বাটন)",
+                title = "Language Switcher (ভাষা পরিবর্তন বাটন)",
                 subtitle = "Show globe icon next to spacebar to quickly switch English / বাংলা / Avro",
                 checked = settings.showLanguageKey,
                 onCheckedChange = { onUpdateShowLanguageKey(it) },

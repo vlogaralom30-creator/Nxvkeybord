@@ -20,6 +20,18 @@ object BanglaLayouts {
         listOf("০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯")
     )
 
+    // Probhat (Ridmik "প্রভাত") layout: 12 / 9 / 9 keys per row, shift layer = hint on each key
+    val PROBHAT_NORMAL = listOf(
+        listOf("দ", "ূ", "ী", "র", "ট", "এ", "ু", "ি", "ও", "প", "ে", "ো"),
+        listOf("া", "স", "ড", "ত", "গ", "হ", "জ", "ক", "ল"),
+        listOf("য়", "শ", "চ", "আ", "ব", "ন", "ম", "্", "ৎ")
+    )
+    val PROBHAT_SHIFT = listOf(
+        listOf("ধ", "ঊ", "ঈ", "ড়", "ঠ", "ঐ", "উ", "ই", "ঔ", "ফ", "ৈ", "ৌ"),
+        listOf("অ", "ষ", "ঢ", "থ", "ঘ", "ঃ", "ঝ", "খ", "ং"),
+        listOf("য", "ঢ়", "ছ", "ঋ", "ভ", "ণ", "ঙ", "্", "ঁ")
+    )
+
     // Bangla Digits
     val BANGLA_DIGITS = listOf("০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯")
 

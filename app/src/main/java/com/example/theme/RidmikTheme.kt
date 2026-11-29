@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
  * of the Ridmik Bengali / English keyboard as requested.
  *
  * Provides a "Double Theme" architecture:
- * - "Original Ridmik": Authentic Jet-Black canvas (#000000), matte slate keycaps (#48484A),
+ * - "Classic": Authentic Jet-Black canvas (#000000), matte slate keycaps (#48484A),
  *   charcoal modifier keys (#262628), compact 4.5dp corner radius, 3dp horizontal key gap,
  *   5dp row gap, top-right secondary symbol hints, bottom-right "..." dots, and "◄ English ►"
  *   / "◄ বাংলা ►" / "◄ প্রভাত ►" spacebar navigation.
@@ -157,9 +157,9 @@ object RidmikThemes {
 
     val RidmikOriginalDarkPalette = KeyboardPalette(
         themeId = "ridmik_original",
-        themeName = "Original Ridmik (Dark)",
-        themeDescription = "1:1 Authentic Ridmik experience: pure black canvas, matte slate keys, 4.5dp compact spacing, and ◄ English ► / ◄ বাংলা ► bar",
-        category = "Ridmik & Bengali",
+        themeName = "Classic (Dark)",
+        themeDescription = "Classic dark look: pure black canvas, matte slate keys, 4.5dp compact spacing, and ◄ English ► / ◄ বাংলা ► bar",
+        category = "Bangla Classic",
         keyboardBackground = OriginalDarkColors.background,
         keyBackground = OriginalDarkColors.keyAlphaBackground,
         keyPressedBackground = OriginalDarkColors.keyAlphaPressed,
@@ -192,9 +192,9 @@ object RidmikThemes {
 
     val RidmikProbhatPalette = KeyboardPalette(
         themeId = "ridmik_probhat",
-        themeName = "Ridmik Probhat (Classic)",
+        themeName = "Probhat Classic",
         themeDescription = "Authentic Probhat layout theme: pure black canvas, teal accent, and ◄ প্রভাত ► spacebar navigation",
-        category = "Ridmik & Bengali",
+        category = "Bangla Classic",
         keyboardBackground = ProbhatColors.background,
         keyBackground = ProbhatColors.keyAlphaBackground,
         keyPressedBackground = ProbhatColors.keyAlphaPressed,
@@ -227,9 +227,9 @@ object RidmikThemes {
 
     val RidmikOriginalWhitePalette = KeyboardPalette(
         themeId = "ridmik_white",
-        themeName = "Original Ridmik (White)",
-        themeDescription = "Crisp light Ridmik theme: pure white keycaps, slate modifier accents, and compact spacing",
-        category = "Ridmik & Bengali",
+        themeName = "Classic (White)",
+        themeDescription = "Crisp light theme: pure white keycaps, slate modifier accents, and compact spacing",
+        category = "Bangla Classic",
         keyboardBackground = OriginalWhiteColors.background,
         keyBackground = OriginalWhiteColors.keyAlphaBackground,
         keyPressedBackground = OriginalWhiteColors.keyAlphaPressed,

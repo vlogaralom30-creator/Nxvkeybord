@@ -39,7 +39,7 @@ enum class SpacebarStyle {
 data class KeyboardPalette(
     val themeId: String = "geometric",
     val themeName: String = "Geometric Balance",
-    val themeDescription: String = "Crisp charcoal, precision function keys, and soft azure accents",
+    val themeDescription: String = "Charcoal keys with soft blue accents",
     val category: String = "Modern & Dark",
     val keyboardBackground: Color,
     val keyBackground: Color,
@@ -444,12 +444,12 @@ object KeyboardThemes {
         )
     )
 
-    // Ridmik Dark Theme (1:1 Match to user screenshots: pure black background, slate keys, charcoal modifiers)
+    // Classic Dark Theme (1:1 Match to user screenshots: pure black background, slate keys, charcoal modifiers)
     val RidmikDark = KeyboardPalette(
         themeId = "ridmik_dark",
-        themeName = "Ridmik Dark",
-        themeDescription = "Authentic Ridmik Dark experience: pure black canvas, matte slate keycaps, iOS blue accents, and 4.5dp compact spacing",
-        category = "Ridmik & Bengali",
+        themeName = "Classic Dark",
+        themeDescription = "Authentic Classic Dark experience: pure black canvas, matte slate keycaps, iOS blue accents, and 4.5dp compact spacing",
+        category = "Bangla Classic",
         keyboardBackground = Color(0xFF000000),
         keyBackground = Color(0xFF48484A),
         keyPressedBackground = Color(0xFF6B6B70),
@@ -480,12 +480,12 @@ object KeyboardThemes {
         )
     )
 
-    // Ridmik Probhat (Screenshot 3 Probhat layout styling with classic teal accent)
+    // Probhat (Screenshot 3 Probhat layout styling with classic teal accent)
     val RidmikProbhat = KeyboardPalette(
         themeId = "ridmik_probhat",
-        themeName = "Ridmik Probhat",
+        themeName = "Probhat",
         themeDescription = "Probhat Bengali layout theme: pure black canvas, teal accent, and ◄ প্রভাত ► spacebar navigation",
-        category = "Ridmik & Bengali",
+        category = "Bangla Classic",
         keyboardBackground = Color(0xFF000000),
         keyBackground = Color(0xFF48484A),
         keyPressedBackground = Color(0xFF6B6B70),
@@ -516,12 +516,12 @@ object KeyboardThemes {
         )
     )
 
-    // Ridmik Classic (Classic Lollipop/Marshmallow dark teal Ridmik style)
+    // Classic Slate (Classic Lollipop/Marshmallow dark teal Ridmik style)
     val RidmikClassic = KeyboardPalette(
         themeId = "ridmik_classic",
-        themeName = "Ridmik Classic",
-        themeDescription = "Classic Ridmik Material design with slate-navy background, soft keycards, and teal accent",
-        category = "Ridmik & Bengali",
+        themeName = "Classic Slate",
+        themeDescription = "Classic Material design with slate-navy background, soft keycards, and teal accent",
+        category = "Bangla Classic",
         keyboardBackground = Color(0xFF1E222A),
         keyBackground = Color(0xFF2E3542),
         keyPressedBackground = Color(0xFF3F495A),
@@ -552,12 +552,12 @@ object KeyboardThemes {
         )
     )
 
-    // Ridmik White (Clean light Ridmik theme with pure white keycaps)
+    // Classic White (Clean light theme with pure white keycaps)
     val RidmikWhite = KeyboardPalette(
         themeId = "ridmik_white",
-        themeName = "Ridmik White",
-        themeDescription = "Clean light Ridmik theme with pure white keycaps, subtle shadows, and crisp typography",
-        category = "Ridmik & Bengali",
+        themeName = "Classic White",
+        themeDescription = "Clean light theme with pure white keycaps, subtle shadows, and crisp typography",
+        category = "Bangla Classic",
         keyboardBackground = Color(0xFFECEFF1),
         keyBackground = Color(0xFFFFFFFF),
         keyPressedBackground = Color(0xFFD6DBDF),
@@ -592,35 +592,35 @@ object KeyboardThemes {
     val NxvEnhanced = KeyboardPalette(
         themeId = "nxv_enhanced",
         themeName = "NXV Enhanced",
-        themeDescription = "NXV modern aesthetic: glassmorphic borders, 8dp rounded keys, cyan accents, and modern layout",
+        themeDescription = "Graphite keys with a single green accent",
         category = "Modern & Dark",
-        keyboardBackground = Color(0xFF121316),
-        keyBackground = Color(0xFF20232A),
-        keyPressedBackground = Color(0xFF323742),
-        keyActionBackground = Color(0xFF181A1F),
-        textColor = Color(0xFFF0F4F8),
-        secondaryTextColor = Color(0xFF7C889B),
-        accentColor = Color(0xFF00D2FF),
-        onAccentColor = Color(0xFF003258),
-        suggestionBarBackground = Color(0xFF16181D),
-        suggestionHighlightColor = Color(0xFF00D2FF),
-        dividerColor = Color(0x33323742),
-        keyBorderColor = Color(0x2AFFFFFF),
+        keyboardBackground = Color(0xFF141716),
+        keyBackground = Color(0xFF252927),
+        keyPressedBackground = Color(0xFF343A37),
+        keyActionBackground = Color(0xFF1B1E1D),
+        textColor = Color(0xFFEAEEEB),
+        secondaryTextColor = Color(0xFF86908A),
+        accentColor = Color(0xFF4FD08A),
+        onAccentColor = Color(0xFF00391F),
+        suggestionBarBackground = Color(0xFF181B1A),
+        suggestionHighlightColor = Color(0xFF4FD08A),
+        dividerColor = Color(0x33343A37),
+        keyBorderColor = Color(0x14FFFFFF),
         keyBorderWidth = 0.5.dp,
-        keyCornerRadius = 8.dp,
-        keyElevation = 2.dp,
+        keyCornerRadius = 10.dp,
+        keyElevation = 1.dp,
         pressedElevation = 0.5.dp,
         specialIconStyle = ThemeSpecialIconStyle.STANDARD,
         popupStyle = KeyPopupStyle.STANDARD,
         spacebarStyle = SpacebarStyle.STANDARD_BAR,
         spacebarWatermark = "NXV",
         showTopRowHints = true,
-        topRowHintColor = Color(0xFF7C889B),
+        topRowHintColor = Color(0xFF86908A),
         previewColors = listOf(
-            Color(0xFF121316),
-            Color(0xFF20232A),
-            Color(0xFF181A1F),
-            Color(0xFF00D2FF)
+            Color(0xFF141716),
+            Color(0xFF252927),
+            Color(0xFF1B1E1D),
+            Color(0xFF4FD08A)
         )
     )
 

@@ -162,9 +162,9 @@ fun OnboardingView(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                FeatureBullet(icon = Icons.Default.Keyboard, title = "Fast Multi-lingual Typing", desc = "English QWERTY, Bangla Unicode & Avro Phonetics")
-                                FeatureBullet(icon = Icons.Default.Lock, title = "100% Private & Offline", desc = "Zero text logging, zero cloud tracking, local storage only")
-                                FeatureBullet(icon = Icons.Default.Bolt, title = "Smart Suggestions & Shortcuts", desc = "Live word suggestions, learned words & text expansions")
+                                FeatureBullet(icon = Icons.Default.Keyboard, title = "Bangla and English typing", desc = "QWERTY, Bangla Unicode and Avro phonetic")
+                                FeatureBullet(icon = Icons.Default.Lock, title = "Stays on your phone", desc = "No account, no cloud. Everything is stored on this device")
+                                FeatureBullet(icon = Icons.Default.Bolt, title = "Suggestions and shortcuts", desc = "Word suggestions, learned words and text expansion")
                             }
                         }
                     }

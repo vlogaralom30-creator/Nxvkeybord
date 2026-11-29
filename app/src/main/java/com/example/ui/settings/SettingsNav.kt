@@ -1,6 +1,7 @@
 package com.example.ui.settings
 
 enum class SettingsScreen {
+    APP_OPEN,
     ONBOARDING,
     HOME,
     THEME_LIBRARY,

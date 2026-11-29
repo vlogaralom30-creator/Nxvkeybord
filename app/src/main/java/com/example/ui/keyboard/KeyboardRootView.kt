@@ -1200,7 +1200,7 @@ private fun ThemeQuickPickerGrid(
                 ) {
                     Column {
                         Text(
-                            text = "🎨 Pick Keyboard Theme",
+                            text = "Keyboard theme",
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                             color = MaterialTheme.colorScheme.onSurface

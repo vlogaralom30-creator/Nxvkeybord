@@ -344,7 +344,7 @@ fun SuggestionStrip(
                                 CatThemeIcons.CatBrandToolbarBadge()
                             } else {
                                 Text(
-                                    text = if (palette.category.contains("Ridmik")) "বাংলা / Ridmik" else "NXV Keyboard",
+                                    text = if (palette.category.contains("Bangla Classic")) "বাংলা / প্রভাত" else "NXV Keyboard",
                                     color = palette.secondaryTextColor.copy(alpha = 0.5f),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
@@ -489,7 +489,7 @@ fun SuggestionStrip(
                         // 2.3 Media & Music Player Action
                         ActionToolChip(
                             icon = Icons.Default.Audiotrack,
-                            label = if (activeMediaTitle.isNotBlank()) "Media 🎵" else "Media",
+                            label = if (activeMediaTitle.isNotBlank()) "Now playing" else "Media",
                             palette = palette,
                             isActive = activeMediaTitle.isNotBlank(),
                             tag = "toolbar_media",

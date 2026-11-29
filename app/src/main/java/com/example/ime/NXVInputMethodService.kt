@@ -663,7 +663,9 @@ class NXVInputMethodService : InputMethodService(),
         // Single tap shift returns to LOWERCASE only after typing an alphabetic letter.
         // Numbers, symbols, punctuation and emoji do NOT change shift state.
         // CAPS_LOCK and MANUAL_UPPERCASE remain active until explicitly toggled off.
-        if (isLetter && shiftState == ShiftState.SHIFT_ONCE) {
+        // Bangla vowel signs / marks are not "letters" for Char.isLetter(), so count the whole Bangla block
+        val isBanglaSign = char.isNotEmpty() && char.all { it.code in 0x0980..0x09FF } && !char[0].isDigit()
+        if ((isLetter || isBanglaSign) && shiftState == ShiftState.SHIFT_ONCE) {
             shiftState = ShiftState.LOWERCASE
             lastShiftTapTime = 0L
         }
@@ -904,9 +906,9 @@ class NXVInputMethodService : InputMethodService(),
                 )
                 suggestionsState.value = matchingCreds.take(2).map { cred ->
                     val label = if (cred.username.isNotBlank()) {
-                        "🔑 Fill: ${cred.username}"
+                        "Fill: ${cred.username}"
                     } else {
-                        "🔑 Fill ${cred.serviceName}"
+                        "Fill ${cred.serviceName}"
                     }
                     SuggestionItem(
                         displayText = label,

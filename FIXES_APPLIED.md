@@ -34,3 +34,26 @@ Deleted: `data/cloud/*` (CloudSyncManager, CloudClipboardSyncWorker, Supabase cl
 The uploaded project had no `app/src/main/assets/stickers/`, so the sticker packs would have been empty. The images from
 `stickers Packs/` were copied there (folder names matched to what `StickerManager` expects: samu, cutie_cat, cures, rino, ripu).
 Please confirm you have the licence to redistribute these sticker images before publishing the app.
+
+## Round 4 – UI polish (less "generated" look)
+- App palette: warm graphite + one green accent (was default Material-style blue), same accent used in the keyboard's default "NXV Enhanced" theme (neon cyan removed, 10dp keys, flatter 1dp elevation, softer key borders).
+- Real typography scale (headline/title/body/label) instead of one style with 0.5sp letter-spacing.
+- Removed decorative emoji from UI text (status bar, tabs, headings, report headers); marketing-style descriptions replaced with plain wording ("Graphite keys with a single green accent", "Stays on your phone"). Functional emoji/globe keys untouched.
+
+## Round 5 – Ridmik-style long-press
+- Bangla layout now has the same long-press behaviour as the English/Avro layout (digits ১–০ on the first row, symbols ৳ % _ ; < > + = [ ] / @ # & * - ! ? ( ) on the rows below, with small hint labels).
+- English/Avro already had Ridmik-style hints (row hints, comma + punctuation key, number-row option).
+- NOT done: exact Ridmik Bangla key positions and symbol-page layout (needs reference screenshots).
+
+## Round 6 – Bangla keyboard = Ridmik Probhat (প্রভাত)
+Rebuilt `BanglaKeyLayout` from the Ridmik screenshots: Bangla-digit number row (long-press = Latin digit, small Latin hint), 12 / 9 / 9 letter rows, real shift layer (ধ ঊ ঈ ড় ঠ ঐ উ ই ঔ ফ ৈ ৌ / অ ষ ঢ থ ঘ ঃ ঝ খ ং / য ঢ় ছ ঋ ভ ণ ঙ ্ ঁ) shown as corner hints and typed on long-press, bottom row `?১২৩ · emoji · , · প্রভাত · । · enter`. Shift key resets after a Bangla sign too.
+Please verify on device: the last two keys of row 3 (্ and ৎ / ঁ) match your Ridmik. য় ড় ঢ় are typed as base letter + nukta (U+09BC).
+Still not done: multi-option long-press popup (e.g. এ → ঐ / এ৩), `?১২৩` symbols page, Avro/English layout restyle.
+
+## Round 7 – publish readiness
+- applicationId `com.aistudio.nxvkeyboard.kypqz` -> `com.nxvkeyboard.app` (permanent after first upload).
+- Debug/release signing no longer fails when `debug.keystore` / upload key is missing.
+- Removed unused Firebase plugin + BOM (no code used Firebase; fewer permissions/trackers for Play review).
+- R8 rules for Tink/security-crypto/Moshi added (release build "missing class" failures).
+- "Ridmik" brand removed from every user-visible string (themes renamed Classic / Probhat) to avoid impersonation/trademark rejection.
+- Added PRIVACY_POLICY.md and PUBLISHING_CHECKLIST.md.

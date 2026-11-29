@@ -145,13 +145,13 @@ fun VoiceTypingKeyboardLayout(
                 setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
                         voiceState = VoiceState.LISTENING
-                        statusText = "🎙️ Listening in $langDisplayName..."
+                        statusText = "Listening in $langDisplayName..."
                         errorMessage = ""
                     }
 
                     override fun onBeginningOfSpeech() {
                         retryCount = 0
-                        statusText = "🗣️ Speaking..."
+                        statusText = "Speaking..."
                     }
 
                     override fun onRmsChanged(rmsdB: Float) {
@@ -521,7 +521,7 @@ fun VoiceTypingKeyboardLayout(
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = "🗣️ \"$partialResultText…\"",
+                                    text = "\"$partialResultText…\"",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = palette.textColor,
